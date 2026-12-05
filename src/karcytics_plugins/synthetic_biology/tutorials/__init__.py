@@ -14,14 +14,19 @@ Adding a course: define it in its own module, export it here, and add it to
 from karcytics_sdk.plugin.tutorial_models import Course
 
 from .context import PrimerDialogSnapshot, SynBioAcademyContext
+from .example_sequences import ALL_EXAMPLES, ExampleSequence
 from .plasmid_assembly import plasmid_assembly_course
+from .primer_design import primer_design_course
 
 #: Every course this module offers, in the order the catalogue should show them.
-ALL_COURSES: tuple[Course, ...] = (plasmid_assembly_course,)
+ALL_COURSES: tuple[Course, ...] = (plasmid_assembly_course, primer_design_course)
 
 __all__ = [
     "ALL_COURSES",
+    "ALL_EXAMPLES",
+    "ExampleSequence",
     "PrimerDialogSnapshot",
     "SynBioAcademyContext",
     "plasmid_assembly_course",
+    "primer_design_course",
 ]
