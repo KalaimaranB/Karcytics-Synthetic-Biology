@@ -377,7 +377,7 @@ class PrimerDesignDialog(QDialog):
         show_toast("Forward primer copied.")
 
     def _open_methods(self) -> None:
-        """Show the same Methods & References dialog the main panel uses."""
+        """Show the Methods & References write-up (the main panel's Methods tab) in a window."""
         from ..wizards.methods_dialog import MethodsReferencesDialog
 
         state = getattr(self.controller, "state", None)
