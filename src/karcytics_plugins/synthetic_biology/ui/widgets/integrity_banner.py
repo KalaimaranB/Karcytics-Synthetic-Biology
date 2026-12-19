@@ -96,7 +96,7 @@ class IntegrityBanner(QWidget):
         accent = getattr(Colors, _ACCENT.get(self._verdict.level, "ACCENT_WARNING"))
         self._frame.setStyleSheet(
             f"#IntegrityBanner {{"
-            f" background-color: {Colors.BG_SECONDARY};"
+            f" background-color: {Colors.BG_MEDIUM};"
             f" border-left: 4px solid {accent};"
             f" border-radius: 3px; }}"
         )
