@@ -367,11 +367,10 @@ class DummyThemeManager(QObject):
     def apply_style(self, widget, style_template: str):
         pass
 
-    def connect(self, slot):
+    def subscribe(self, slot):
         self.theme_changed.connect(slot)
 
-    # The name SDK 3.4 gave ``connect``.
-    subscribe = connect
+    connect = subscribe  # the SDK's name before 3.4.0
 
     def set_theme(self, theme: str):
         self._theme = theme
@@ -514,8 +513,7 @@ mock_theme_fallback.Fonts = DummyFonts()  # type: ignore
 mock_theme_fallback.theme_manager = dummy_theme_manager  # type: ignore
 mock_theme_fallback.get_contrast_text_color = lambda bg: "#ffffff"  # type: ignore
 sys.modules["karcytics_sdk.plugin.theme_fallback"] = mock_theme_fallback
-# SDK 3.4 renamed the module and kept the old name as an alias. The real
-# citation widgets loaded below import it by the new name.
+# The SDK's own modules (citation_widgets, for one) import it as plugin_theme.
 sys.modules["karcytics_sdk.plugin.plugin_theme"] = mock_theme_fallback
 
 
