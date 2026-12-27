@@ -383,11 +383,36 @@ class SynBioPanel(PluginBase):
                     return
             except Exception:
                 pass
+            self._load_deferred_workflow()
             self.logger.info("[phase2] SynBioPanel panel_ready and data_ready emitting")
             self.panel_ready.emit()
             self.data_ready.emit()
 
         QTimer.singleShot(50, _complete_init)
+
+    def _load_deferred_workflow(self) -> None:
+        """Open the workflow the Hub started this module with, if there is one.
+
+        When a saved workflow is opened while the module is closed, the SDK
+        leaves it on ``_deferred_workflow_*`` before ``begin_async_init()``
+        and expects the panel to pick it up. The ready signals follow whatever
+        happens here: the Hub keeps its loading screen up until they arrive.
+        """
+        payload = getattr(self, "_deferred_workflow_payload", None)
+        if payload is None:
+            return
+        self._deferred_workflow_payload = None
+        try:
+            self.load_workflow(
+                payload,
+                filename=getattr(self, "_deferred_workflow_filename", None),
+                metadata=getattr(self, "_deferred_workflow_metadata", None),
+            )
+        except Exception as ex:
+            from karcytics_sdk.plugin.dialogs import show_error
+
+            self.logger.exception("The workflow this module was opened with did not load")
+            show_error(self, "Cannot open workflow", str(ex))
 
     def _on_part_added(self, part):
         """Handle a new part fetched from the ribbon.
