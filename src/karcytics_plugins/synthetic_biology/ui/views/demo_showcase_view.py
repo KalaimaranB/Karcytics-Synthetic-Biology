@@ -755,7 +755,7 @@ class DemoShowcaseView(QWidget):
                 padding: 8px 16px;
             }}
             QPushButton:hover {{
-                background: {Colors.ACCENT_HOVER};
+                background: {Colors.ACCENT_PRIMARY_HOVER};
             }}
             QFrame#SectionCard {{
                 background: {Colors.BG_DARK};
