@@ -66,6 +66,8 @@ class SynBioPanel(PluginBase):
 
     # Index of the "📚 Methods" tab, the last one in the bar.
     METHODS_TAB = 11
+    PLASMID_TAB = SynBioAcademyContext.PLASMID_TAB
+    CRISPR_TAB = 3
     panel_ready = Signal()
     data_ready = Signal()
 
@@ -112,6 +114,7 @@ class SynBioPanel(PluginBase):
         self._setup_ui()
         self._setup_workspace_persistence()
         self._register_academy_courses()
+        self._setup_intro_animations()
 
     def _setup_services(self) -> None:
         """Initialize and wire all core analysis and UI services."""
@@ -364,6 +367,85 @@ class SynBioPanel(PluginBase):
         self._apply_theme_styles()
         theme_manager.theme_changed.connect(self._apply_theme_styles)
 
+    # ── Intro animations ──────────────────────────────────────────────
+
+    def _setup_intro_animations(self) -> None:
+        """Arrange the opening animation and the two that belong to tabs."""
+        from .widgets.intro_overlay import OpeningGate
+
+        self._intro: Any = None
+        self._clicked_tab: int | None = None
+        self._tab_intros_due = {self.PLASMID_TAB, self.CRISPR_TAB}
+        # Only a click plays a tab's animation. Courses and the demo tour also
+        # switch tabs, and they point at widgets that have to be visible.
+        self._tab_bar.tabBarClicked.connect(self._on_tab_clicked)
+        self._opening_gate = OpeningGate(self, self._make_opening_intro)
+
+    def _make_opening_intro(self) -> Any:
+        from .animation_settings import animations_enabled
+        from .widgets.intro_animations import HelixIntro
+
+        if self.state.design_parts or not animations_enabled():
+            return None
+        self._intro = HelixIntro(self, self._circuit_canvas)
+        self._intro.finished.connect(self._forget_intro)
+        return self._intro
+
+    def _on_tab_clicked(self, index: int) -> None:
+        self._clicked_tab = index
+
+    def _play_tab_intro(self, index: int) -> None:
+        """Play a tab's animation the first time its tab is clicked."""
+        clicked, self._clicked_tab = self._clicked_tab == index, None
+        if not clicked or index not in self._tab_intros_due:
+            return
+        self._tab_intros_due.discard(index)
+
+        from .widgets.intro_animations import CrisprIntro, PlasmidIntro
+
+        if index == self.PLASMID_TAB:
+            self._play_intro(PlasmidIntro, self.plasmid_view)
+        else:
+            sequence = self.crispr_view.target_seq_edit.toPlainText()
+            self._play_intro(CrisprIntro, self.crispr_view, sequence)
+
+    def play_demo_intro(self) -> None:
+        """Assemble the demo's circuit over the demo tab, once it is loaded."""
+        from .widgets.intro_animations import CircuitIntro
+
+        self._play_intro(
+            CircuitIntro,
+            self.demo_showcase_view,
+            self.state.design_parts,
+            self.state.get_simulation_result(),
+        )
+
+    def _play_intro(self, scene: Any, target: QWidget, *args: Any) -> None:
+        from .animation_settings import animations_enabled
+
+        self._stop_intro()
+        if not target.isVisible() or not animations_enabled():
+            return
+        self._intro = scene(target, *args)
+        self._intro.finished.connect(self._forget_intro)
+        self._intro.play()
+
+    def _stop_intro(self) -> None:
+        if self._intro is not None:
+            self._intro.finish()
+
+    def _forget_intro(self) -> None:
+        self._intro = None
+
+    def populate_preferences(self, dialog: Any) -> None:
+        """Add the Animations page to this window's Preferences dialog."""
+        from .animation_settings import AnimationPreferencesPage
+
+        inherited = getattr(super(), "populate_preferences", None)
+        if callable(inherited):
+            inherited(dialog)
+        dialog.add_page("Animations", AnimationPreferencesPage(dialog))
+
     def begin_async_init(self) -> None:
         """Chain Phase 2 async initialization to satisfy the Hub's Ready Gate protocol."""
         self.logger.info("[phase2] begin_async_init: initializing SynBio panel")
@@ -440,6 +522,7 @@ class SynBioPanel(PluginBase):
 
     def _on_tab_changed(self, index: int) -> None:
         """Handle main tab changes to update ribbon and central view."""
+        self._stop_intro()
         self._ribbon_stack.setCurrentIndex(index)
 
         # Switch central view based on tab index
@@ -474,6 +557,8 @@ class SynBioPanel(PluginBase):
             self._central_stack.setCurrentWidget(self.methods_view)
         else:
             self._central_stack.setCurrentWidget(self._circuit_canvas)
+
+        self._play_tab_intro(index)
 
     def _apply_theme_styles(self) -> None:
         """Dynamically refresh all UI colors based on the current theme."""
@@ -1000,6 +1085,7 @@ class SynBioPanel(PluginBase):
     def cleanup(self) -> None:
         """Resource cleanup on plugin close."""
         self.logger.info("Cleaning up Synthetic Biology workspace...")
+        self._stop_intro()
 
         # 1. Teardown views with background workers
         for view_attr in (

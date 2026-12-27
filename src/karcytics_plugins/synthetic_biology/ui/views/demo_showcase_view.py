@@ -713,6 +713,10 @@ class DemoShowcaseView(QWidget):
             elif hasattr(self.main_panel, "_tab_bar"):
                 self.main_panel._tab_bar.setCurrentIndex(0)
 
+            # After the tour has settled on this tab: changing tab ends an intro.
+            if hasattr(self.main_panel, "play_demo_intro"):
+                self.main_panel.play_demo_intro()
+
         show_toast(
             "Demo showcase loaded into workspace"
             if result.success

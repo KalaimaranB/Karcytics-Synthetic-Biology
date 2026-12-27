@@ -23,8 +23,7 @@ def test_qt_classes_come_from_pyside_not_the_sdk():
         f"{path.relative_to(SRC)}:{node.lineno} {alias.name}"
         for path in SOURCES
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
-        if isinstance(node, ast.ImportFrom)
-        and node.module == "karcytics_sdk.plugin.components"
+        if isinstance(node, ast.ImportFrom) and node.module == "karcytics_sdk.plugin.components"
         for alias in node.names
         if re.fullmatch(r"Qt|Q[A-Z]\w+", alias.name)
     ]
