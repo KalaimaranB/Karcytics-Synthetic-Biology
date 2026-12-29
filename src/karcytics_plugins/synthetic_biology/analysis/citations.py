@@ -651,12 +651,19 @@ def primer_screen_step(
     n_candidates: int,
     verdict: str,
     checks_applied: Sequence[str] = (),
+    design_outcome: Any = None,
 ) -> dict[str, Any]:
     """Primer screening. Reads its parameters off the rubric that was applied,
     so the write-up cannot claim thresholds the run did not use.
 
     Only the free-energy model is cited. The thresholds are conventions, and
     the description says so rather than letting a citation imply otherwise.
+
+    ``design_outcome`` is the set-level verdict, if the caller has one. A
+    "best verdict" on its own reads as a property of one candidate; whether
+    *any* candidate in the set was usable, and whether a threshold had to be
+    widened for it, is a different claim and is recorded as its own parameter.
+    Optional so existing callers keep working.
     """
     return _entry(
         "primer_screen",
@@ -682,8 +689,33 @@ def primer_screen_step(
             "candidates ranked": n_candidates,
             "best verdict": verdict,
             **({"checks": ", ".join(checks_applied)} if checks_applied else {}),
+            **_design_outcome_parameters(design_outcome),
         },
     )
+
+
+def _design_outcome_parameters(design_outcome: Any) -> dict[str, Any]:
+    """The set-level verdict as Methods parameters, or nothing if absent.
+
+    Read off the outcome rather than restated: the wording of what was
+    relaxed, and of what eliminated the candidates, is the analysis layer's and
+    the write-up quotes it.
+    """
+    if design_outcome is None:
+        return {}
+    parameters: dict[str, Any] = {
+        "design outcome": getattr(design_outcome, "status", ""),
+        "outcome summary": getattr(design_outcome, "summary", ""),
+    }
+    relaxation = getattr(design_outcome, "relaxation", None)
+    if relaxation is not None:
+        parameters["constraint relaxed"] = (
+            f"{relaxation.label} widened to {relaxation.relaxed_to} ({relaxation.provenance_label})"
+        )
+    blocking = tuple(getattr(design_outcome, "blocking_checks", ()) or ())
+    if blocking:
+        parameters["checks eliminating every candidate"] = ", ".join(blocking)
+    return parameters
 
 
 def amplification_step(

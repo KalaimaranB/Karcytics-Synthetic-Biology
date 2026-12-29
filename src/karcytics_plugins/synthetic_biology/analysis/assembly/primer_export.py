@@ -124,11 +124,19 @@ def to_csv(
     methods: str = "",
     tail_enzymes: Any = (),
     rubric_name: str = "",
+    design_outcome: Any = None,
 ) -> str:
     """The submission: primers, then every check, then the methods paragraph.
 
     One file rather than three, because a primer table that has drifted apart
     from the rubric it was judged against is worse than no export.
+
+    ``design_outcome`` is the set-level verdict, written into the header. The
+    per-primer ``verdict`` column says how *this* candidate did; it cannot say
+    that nothing in the set passed, or that a threshold was widened to let it
+    pass, and that is what a marker needs to see first. It goes in the comment
+    header rather than a new column so :data:`CSV_COLUMNS` stays stable for the
+    scripts that read it.
     """
     out = io.StringIO()
     writer = csv.writer(out)
@@ -136,6 +144,8 @@ def to_csv(
     writer.writerow(["# Primer design export"])
     if rubric_name:
         writer.writerow([f"# Rubric: {rubric_name}"])
+    for line in _outcome_header(design_outcome):
+        writer.writerow([line])
     writer.writerow([])
 
     writer.writerow(["PRIMERS"])
@@ -170,6 +180,20 @@ def to_csv(
             writer.writerow([line])
 
     return out.getvalue()
+
+
+def _outcome_header(design_outcome: Any) -> list[str]:
+    """Comment lines stating the set-level verdict, or none if there is none."""
+    if design_outcome is None:
+        return []
+    lines = [f"# Design outcome: {getattr(design_outcome, 'status', '')}"]
+    summary = getattr(design_outcome, "summary", "")
+    if summary:
+        lines.append(f"# {summary}")
+    remediation = getattr(design_outcome, "remediation", "")
+    if remediation:
+        lines.append(f"# {remediation}")
+    return lines
 
 
 def to_fasta(candidate: dict[str, Any], *, annealing_only: bool = False) -> str:
