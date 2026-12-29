@@ -1,4 +1,4 @@
-"""The four intro animations: opening, demo, Plasmid Assembly and CRISPR Design.
+"""The three intro animations: demo, Plasmid Assembly and CRISPR Design.
 
 Each scene is a function of ``self.now`` (milliseconds) and nothing else, so
 any moment can be drawn on its own.
@@ -23,7 +23,8 @@ from ..canvas.circuit_canvas import (
     RBS_COLOUR,
     TERMINATOR_COLOUR,
 )
-from .intro_overlay import IntroOverlay, ease, mix
+from ..colony import ease
+from .intro_overlay import IntroOverlay
 
 HALF_LINE = 500.0  # the empty design canvas draws its backbone from -500 to 500
 
@@ -49,58 +50,6 @@ def _centred(painter: QPainter, x: float, baseline: float, text: str) -> None:
         Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom,
         text,
     )
-
-
-# ── Opening ───────────────────────────────────────────────────────────────
-
-
-class HelixIntro(IntroOverlay):
-    """A double helix that flattens into the design canvas's own backbone."""
-
-    DURATION_MS = 1800
-    CLEAR_FROM_MS = 1190
-    TURNS = 3
-    RUNGS = 48
-
-    def __init__(self, panel: QWidget, canvas: Any) -> None:
-        super().__init__(panel)
-        self._canvas = canvas
-
-    def _backbone(self) -> tuple[QPointF, QPointF]:
-        """Ends of the empty canvas's backbone, wherever the window puts them."""
-        view = self._canvas.viewport()
-        left, right = (
-            QPointF(view.mapTo(self.parentWidget(), self._canvas.mapFromScene(x, 0)))
-            for x in (-HALF_LINE, HALF_LINE)
-        )
-        return left, right
-
-    def paint_scene(self, painter: QPainter) -> None:
-        left, right = self._backbone()
-        width = right.x() - left.x()
-        flat = ease(self.now, 630, 1260)
-        grown = ease(self.now, 0, 450)
-        height = 80 * (1 - flat)
-        turn = self.now / 200
-        line = QColor(Colors.FG_SECONDARY)
-
-        def at(fraction: float, phase: float) -> QPointF:
-            angle = fraction * 2 * math.pi * self.TURNS + turn + phase
-            return QPointF(
-                left.x() + width * (0.5 + (fraction - 0.5) * grown),
-                left.y() + height * math.sin(angle),
-            )
-
-        clear = 1 - ease(self.now, self.CLEAR_FROM_MS, self.DURATION_MS)
-        painter.setOpacity(0.55 * (1 - flat) * clear)
-        painter.setPen(_pen(line, 2))
-        for i in range(1, self.RUNGS):
-            painter.drawLine(at(i / self.RUNGS, 0), at(i / self.RUNGS, math.pi))
-
-        painter.setOpacity(clear)
-        for name, phase in (("DNA_PRIMARY", 0.0), ("DNA_SECONDARY", math.pi)):
-            painter.setPen(_pen(mix(QColor(getattr(Colors, name)), line, flat), 5 - 2 * flat))
-            painter.drawPolyline(QPolygonF([at(i / 160, phase) for i in range(161)]))
 
 
 # ── Demo ──────────────────────────────────────────────────────────────────

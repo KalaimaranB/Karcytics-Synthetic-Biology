@@ -16,11 +16,9 @@ from PySide6.QtGui import QPixmap
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QWidget
 
-from karcytics_plugins.synthetic_biology.analysis.parts.components import Promoter
 from karcytics_plugins.synthetic_biology.ui import animation_settings
 from karcytics_plugins.synthetic_biology.ui.views.demo_showcase_view import build_demo_strand
 from karcytics_plugins.synthetic_biology.ui.widgets import intro_animations as scenes
-from karcytics_plugins.synthetic_biology.ui.widgets import intro_overlay
 
 pytestmark = pytest.mark.unit
 
@@ -28,8 +26,6 @@ pytestmark = pytest.mark.unit
 @pytest.fixture(autouse=True)
 def _own_settings(tmp_path, monkeypatch):
     monkeypatch.setenv("KARCYTICS_SYNBIO_USER_DIR", str(tmp_path))
-    monkeypatch.delenv("KARCYTICS_PENDING_WORKFLOW", raising=False)
-    monkeypatch.setattr(intro_overlay, "LOADER_EXIT_MS", 0)
 
 
 @pytest.fixture
@@ -45,58 +41,6 @@ def _click_tab(panel, index: int) -> None:
     bar = panel._tab_bar
     QTest.mouseClick(bar, Qt.MouseButton.LeftButton, pos=bar.tabRect(index).center())
     assert bar.currentIndex() == index
-
-
-# ── Opening ───────────────────────────────────────────────────────────────
-
-
-def test_the_helix_waits_until_the_window_is_really_on_screen(panel):
-    panel.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
-    panel.show()
-    panel.data_ready.emit()
-    assert panel._intro is None, "played while the Hub's loader was still up"
-
-    panel.hide()
-    panel.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, False)
-    panel.show()
-    assert isinstance(panel._intro, scenes.HelixIntro)
-    assert panel._intro.isVisible()
-
-
-def test_the_helix_plays_once(panel):
-    panel.show()
-    panel.data_ready.emit()
-    panel._intro.finish()
-    panel.hide()
-    panel.show()
-    panel.data_ready.emit()
-    assert panel._intro is None
-
-
-def test_the_helix_is_skipped_when_saved_work_is_opening(destroy_after, monkeypatch):
-    from karcytics_plugins.synthetic_biology.ui.main_panel import SynBioPanel
-
-    monkeypatch.setenv("KARCYTICS_PENDING_WORKFLOW", "1")
-    built = destroy_after(SynBioPanel())
-    built.show()
-    built.data_ready.emit()
-    assert built._intro is None
-
-
-def test_the_helix_is_skipped_over_an_existing_design(panel):
-    panel.state.design_parts = [Promoter(id="p1", name="pLac", sequence="ATGC")]
-    panel.show()
-    panel.data_ready.emit()
-    assert panel._intro is None
-
-
-def test_the_helix_ends_on_the_canvas_backbone(panel, qtbot):
-    panel.show()
-    canvas = panel._circuit_canvas
-    left, right = scenes.HelixIntro(panel, canvas)._backbone()
-    expected = canvas.viewport().mapTo(panel, canvas.mapFromScene(-500, 0))
-    assert (left.x(), left.y()) == (expected.x(), expected.y())
-    assert right.x() - left.x() == pytest.approx(1000, abs=1)
 
 
 # ── Tabs ──────────────────────────────────────────────────────────────────
@@ -159,6 +103,22 @@ def test_loading_the_demo_plays_its_own_circuit(panel, monkeypatch):
 
     panel._demo_tour_bar.next_step()
     assert panel._intro is None, "moving on in the tour has to end the animation"
+    assert panel._demo_tour_bar.current_index == 1, "ending it must not skip a step"
+
+
+def test_the_demo_lands_on_the_circuit_it_built(panel, monkeypatch):
+    monkeypatch.setattr(
+        panel._simulate_view, "plot_time_series", lambda *a, **k: None, raising=False
+    )
+    panel.show()
+    panel._tab_bar.setCurrentIndex(panel.DEMO_TAB)
+    panel.demo_showcase_view._on_load_demo_clicked()
+    assert isinstance(panel._intro, scenes.CircuitIntro)
+
+    QTest.mouseClick(panel._intro, Qt.MouseButton.LeftButton)  # skip, or let it end
+    assert panel._intro is None
+    assert panel._tab_bar.currentIndex() == 0, "went back to the demo page"
+    assert panel._demo_tour_bar.current_index == 1
 
 
 def test_the_circuit_draws_no_curves_when_the_solver_failed(destroy_after):
@@ -191,7 +151,6 @@ def test_a_sequence_without_a_site_uses_the_built_in_one(sequence):
 
 def _all_scenes(host, panel):
     return [
-        scenes.HelixIntro(panel, panel._circuit_canvas),
         scenes.CircuitIntro(host, build_demo_strand()),
         scenes.PlasmidIntro(host),
         scenes.CrisprIntro(host),
@@ -257,8 +216,6 @@ def test_an_animation_ends_by_itself_and_follows_a_resize(destroy_after, qtbot, 
 def test_turning_animations_off_stops_all_of_them(panel):
     animation_settings.set_animations_enabled(False)
     panel.show()
-    panel.data_ready.emit()
-    assert panel._intro is None
     _click_tab(panel, panel.PLASMID_TAB)
     assert panel._intro is None
     panel.play_demo_intro()

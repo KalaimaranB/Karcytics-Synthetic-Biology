@@ -68,6 +68,7 @@ class SynBioPanel(PluginBase):
     METHODS_TAB = 11
     PLASMID_TAB = SynBioAcademyContext.PLASMID_TAB
     CRISPR_TAB = 3
+    DEMO_TAB = 10
     panel_ready = Signal()
     data_ready = Signal()
 
@@ -370,26 +371,13 @@ class SynBioPanel(PluginBase):
     # ── Intro animations ──────────────────────────────────────────────
 
     def _setup_intro_animations(self) -> None:
-        """Arrange the opening animation and the two that belong to tabs."""
-        from .widgets.intro_overlay import OpeningGate
-
+        """Arrange the two animations that belong to tabs."""
         self._intro: Any = None
         self._clicked_tab: int | None = None
         self._tab_intros_due = {self.PLASMID_TAB, self.CRISPR_TAB}
         # Only a click plays a tab's animation. Courses and the demo tour also
         # switch tabs, and they point at widgets that have to be visible.
         self._tab_bar.tabBarClicked.connect(self._on_tab_clicked)
-        self._opening_gate = OpeningGate(self, self._make_opening_intro)
-
-    def _make_opening_intro(self) -> Any:
-        from .animation_settings import animations_enabled
-        from .widgets.intro_animations import HelixIntro
-
-        if self.state.design_parts or not animations_enabled():
-            return None
-        self._intro = HelixIntro(self, self._circuit_canvas)
-        self._intro.finished.connect(self._forget_intro)
-        return self._intro
 
     def _on_tab_clicked(self, index: int) -> None:
         self._clicked_tab = index
@@ -410,7 +398,12 @@ class SynBioPanel(PluginBase):
             self._play_intro(CrisprIntro, self.crispr_view, sequence)
 
     def play_demo_intro(self) -> None:
-        """Assemble the demo's circuit over the demo tab, once it is loaded."""
+        """Assemble the demo's circuit over the demo tab, once it is loaded.
+
+        The circuit it builds is the one now on the Design tab, so that is
+        where it lands when it ends or is skipped: the tour moves on to its
+        construct step rather than leaving the demo page showing again.
+        """
         from .widgets.intro_animations import CircuitIntro
 
         self._play_intro(
@@ -419,6 +412,21 @@ class SynBioPanel(PluginBase):
             self.state.design_parts,
             self.state.get_simulation_result(),
         )
+        if self._intro is not None:
+            self._intro.finished.connect(self._land_after_demo_intro)
+
+    def _land_after_demo_intro(self) -> None:
+        """Move the tour from the demo page to the construct it just built.
+
+        Only from where the animation left it: a presenter who already moved
+        on, or left the tour, keeps their place.
+        """
+        bar = self._demo_tour_bar
+        if bar.isHidden() or bar.current_index != 0:
+            return
+        if self._tab_bar.currentIndex() != self.DEMO_TAB:
+            return
+        bar.next_step()
 
     def _play_intro(self, scene: Any, target: QWidget, *args: Any) -> None:
         from .animation_settings import animations_enabled
