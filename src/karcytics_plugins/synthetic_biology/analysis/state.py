@@ -25,8 +25,22 @@ from .models.domain import (
 )
 from .parts.base import BiologicalPart
 from .parts.components import part_from_dict
+from .result_integrity import INTEGRITY_FIELD, enforce_presentable
 
 logger = get_logger(__name__, "synthetic_biology")
+
+
+class _MethodEntryIntegrity:
+    """A methods entry, shaped so :func:`assess` can read it.
+
+    ``assess`` duck-types a payload's flags; a methods entry is a plain dict,
+    so this adapter exposes the one field that matters under the name the
+    rule looks for, rather than teaching the rule about dictionaries.
+    """
+
+    def __init__(self, entry: dict[str, Any]):
+        setattr(self, INTEGRITY_FIELD, str(entry.get(INTEGRITY_FIELD, "") or ""))
+        self.status_message = str(entry.get("description", "") or "")
 
 
 @dataclass
@@ -235,7 +249,19 @@ class SynBioState(PluginState):
         ``parameters`` and ``citations``. Only the latest run of each kind is
         kept: the Methods paragraph describes how the results currently on
         screen were produced, not every run along the way.
+
+        The last gate on the write-up. The step builders refuse a payload that
+        may not be presented, but an entry can also be assembled by hand, and
+        the methods log is read straight into the exported paragraph where no
+        further check stands between it and a reader. An entry that declares
+        itself demonstration data is refused here rather than filtered out
+        later, so the failure lands on whoever recorded it.
+
+        Raises:
+            UnpresentableResultError: the entry declares an integrity level
+                that may not be presented as a result.
         """
+        enforce_presentable(_MethodEntryIntegrity(entry), context="the Methods write-up")
         kind = entry.get("kind")
         self.data.methods_log = [e for e in self.data.methods_log if e.get("kind") != kind]
         self.data.methods_log.append(dict(entry))
