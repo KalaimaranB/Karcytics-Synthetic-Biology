@@ -549,6 +549,9 @@ real_citation_widgets = _load_real_sdk_module("citation_widgets")
 # wrong choice carries feedback. Against a mock those assertions would pass for
 # any object at all.
 real_tutorial_models = _load_real_sdk_module("tutorial_models")
+# ``history`` (UndoHistory) is plain Python too. The design's undo/redo is built
+# on it, and a mock would let any sequence of edits "undo" to anything.
+real_history = _load_real_sdk_module("history")
 mock_karcytics_sdk_plugin.Citation = real_citations.Citation
 mock_karcytics_sdk_plugin.MethodStep = real_citations.MethodStep
 mock_karcytics_sdk_plugin.CitationLabel = real_citation_widgets.CitationLabel

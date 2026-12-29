@@ -4,7 +4,7 @@ import hashlib
 
 from karcytics_sdk.plugin import DirtyTrackingGraphicsScene, DirtyTrackingGraphicsView
 from karcytics_sdk.plugin.theme_fallback import Colors
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QPainterPath, QPen, QPolygonF
 from PySide6.QtWidgets import (
     QGraphicsPathItem,
@@ -36,8 +36,21 @@ class CircuitScene(DirtyTrackingGraphicsScene):
     pass
 
 
+#: How far above and below the backbone a click still lands on a part.
+PART_HIT_HALF_HEIGHT = 70
+
+
 class CircuitCanvas(DirtyTrackingGraphicsView):
-    """Central workspace canvas for the biological diagram."""
+    """Central workspace canvas for the biological diagram.
+
+    A click on a part selects it; a click elsewhere clears the selection.
+    Delete or Backspace asks for the selected part to be removed.
+    """
+
+    #: Index of the selected part on the strand, or -1 for none.
+    selection_changed = Signal(int)
+    #: The user pressed Delete or Backspace with a part selected.
+    delete_requested = Signal(int)
 
     def __init__(self, parent=None, state=None):
         self._scene = CircuitScene(parent)
@@ -49,6 +62,9 @@ class CircuitCanvas(DirtyTrackingGraphicsView):
         self._parts = []
         self._show_sequences: bool = False
         self._show_stubs: bool = True
+        self._selected = -1
+        self._cells: list[tuple[float, float]] = []  # each part's x span in the scene
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
         # Font for labels
         self._font = QFont("Helvetica Neue", 10)
@@ -100,7 +116,60 @@ class CircuitCanvas(DirtyTrackingGraphicsView):
     def set_parts(self, parts):
         """Replace the rendered strand with the given ordered parts."""
         self._parts = list(parts)
+        self._set_selected(-1, redraw=False)
         self.render_circuit()
+
+    # ── Selection ─────────────────────────────────────────────────────
+
+    @property
+    def selected_index(self) -> int:
+        """Index of the selected part, or -1 when none is selected."""
+        return self._selected
+
+    @property
+    def selected_part(self):
+        """The selected part, or None."""
+        return self._parts[self._selected] if 0 <= self._selected < len(self._parts) else None
+
+    def select_part(self, index: int) -> None:
+        """Select the part at ``index``; anything out of range clears it."""
+        self._set_selected(index if 0 <= index < len(self._parts) else -1)
+
+    def part_at(self, scene_pos: QPointF) -> int:
+        """Index of the part drawn at ``scene_pos``, or -1."""
+        if abs(scene_pos.y()) > PART_HIT_HALF_HEIGHT:
+            return -1
+        for i, (left, right) in enumerate(self._cells):
+            if left <= scene_pos.x() < right:
+                return i
+        return -1
+
+    def _set_selected(self, index: int, redraw: bool = True) -> None:
+        if index == self._selected:
+            return
+        self._selected = index
+        if redraw:
+            self.render_circuit()
+        self.selection_changed.emit(index)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.select_part(self.part_at(self.mapToScene(event.position().toPoint())))
+        super().mousePressEvent(event)
+
+    def keyPressEvent(self, event):
+        if (
+            event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace)
+            and self.selected_part is not None
+        ):
+            self.delete_requested.emit(self._selected)
+            event.accept()
+            return
+        if event.key() == Qt.Key.Key_Escape and self._selected >= 0:
+            self.select_part(-1)
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def reload_from_state(self) -> None:
         """Re-read the design strand from the shared state and redraw."""
@@ -110,6 +179,7 @@ class CircuitCanvas(DirtyTrackingGraphicsView):
     def render_circuit(self):  # noqa: PLR0915
         """Render all parts along the DNA strand with SBOLv compliant graphics."""
         self._scene.clear()
+        self._cells = []
 
         if not self._parts:
             # Draw empty backbone
@@ -136,6 +206,9 @@ class CircuitCanvas(DirtyTrackingGraphicsView):
         x_offset = start_x
         for i, part in enumerate(self._parts):
             w = part_widths[i]
+            self._cells.append((x_offset, x_offset + w))
+            if i == self._selected:
+                self._draw_selection(x_offset, w)
 
             if isinstance(part, Promoter):
                 cx = self._draw_promoter(x_offset, part.name, w)
@@ -185,6 +258,15 @@ class CircuitCanvas(DirtyTrackingGraphicsView):
                         if rep in cds_map:
                             color = self._get_color_for_repressor(rep)
                             self._draw_repression_line(cds_map[rep], part_positions[i], color)
+
+    def _draw_selection(self, x: float, cell_w: float) -> None:
+        """A highlight behind the selected part, drawn first so it sits underneath."""
+        accent = QColor(Colors.ACCENT_PRIMARY)
+        fill = QColor(accent)
+        fill.setAlpha(40)
+        rect = QRectF(x + 4, -PART_HIT_HALF_HEIGHT + 10, cell_w - 8, 2 * PART_HIT_HALF_HEIGHT - 20)
+        item = self._scene.addRect(rect, QPen(accent, 2, Qt.PenStyle.DashLine), QBrush(fill))
+        item.setZValue(-1)
 
     def _get_color_for_repressor(self, rep: str) -> QColor:
         """Deterministically generate a vibrant color based on a string hash."""

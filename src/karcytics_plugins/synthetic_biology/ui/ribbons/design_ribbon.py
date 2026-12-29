@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QLabel
 
 from ...analysis.parts.components import BiologicalPart
 from ..workers import RegistryFetchWorker
+from .design_edit_buttons import DesignEditButtons
 
 
 class DesignRibbon(BioRibbon):
@@ -81,6 +82,8 @@ class DesignRibbon(BioRibbon):
         self.fetch_btn = PrimaryButton("Fetch Part")
         self.fetch_btn.clicked.connect(self._on_fetch)
         self.add_widget(self.fetch_btn)
+
+        self.edit_buttons = DesignEditButtons(self)
 
         self.add_stretch()
 

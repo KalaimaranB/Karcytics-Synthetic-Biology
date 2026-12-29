@@ -1,7 +1,9 @@
-"""Biological View Ribbon — Diagram styling and display options."""
+"""Biological View Ribbon — Diagram styling, display options and design edits."""
 
 from karcytics_sdk.plugin.components import BioToggleButton
 from karcytics_sdk.plugin.ribbon import BioRibbon
+
+from .design_edit_buttons import DesignEditButtons
 
 
 class BiologicalViewRibbon(BioRibbon):
@@ -23,5 +25,7 @@ class BiologicalViewRibbon(BioRibbon):
         self.toggle_stubs.setCheckable(True)
         self.toggle_stubs.setChecked(True)
         self.add_widget(self.toggle_stubs)
+
+        self.edit_buttons = DesignEditButtons(self)
 
         self.add_stretch()

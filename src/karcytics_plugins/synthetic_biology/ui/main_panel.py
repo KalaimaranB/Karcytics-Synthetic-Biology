@@ -114,6 +114,7 @@ class SynBioPanel(PluginBase):
         self.setStyleSheet(f"background: {Colors.BG_DARKEST};")
         self._setup_ui()
         self._setup_workspace_persistence()
+        self._setup_design_editing()
         self._register_academy_courses()
         self._setup_intro_animations()
 
@@ -511,7 +512,12 @@ class SynBioPanel(PluginBase):
         from there, so the Design, Properties, Assembly and Simulate tabs all
         show the same construct.
         """
+        history = getattr(self, "_design_history", None)
+        if history is not None:
+            history.sync()
         self.state.add_design_part(part)
+        if history is not None:
+            history.record(f"Add {part.name}")
         self._refresh_views_from_state()
 
         # Save to local catalogue and refresh view
@@ -1087,6 +1093,146 @@ class SynBioPanel(PluginBase):
                     view.reload_from_state()
                 except Exception as ex:
                     self.logger.warning(f"Error refreshing {view_attr} from state: {ex}")
+
+        # A strand replaced from outside (a workflow, the demo) starts a new
+        # history; the edits below record their own step before refreshing.
+        history = getattr(self, "_design_history", None)
+        if history is not None:
+            history.sync()
+            self._update_design_actions()
+
+    # ── Design editing: undo, delete part, reset ─────────────────────
+
+    def _setup_design_editing(self) -> None:
+        """Undo, Delete Part and Reset on the Design and Biological View ribbons."""
+        from .design_history import DesignHistory
+
+        self._design_history = DesignHistory(self.state, self._apply_design_snapshot, self)
+        self._design_history.changed.connect(self._on_design_history_changed)
+
+        for buttons in self._design_edit_buttons():
+            buttons.undo_clicked.connect(self.undo)
+            buttons.delete_clicked.connect(self._delete_selected_part)
+            buttons.reset_clicked.connect(self.reset_design)
+
+        canvas = self._circuit_canvas
+        canvas.selection_changed.connect(lambda _index: self._update_design_actions())
+        canvas.delete_requested.connect(self.delete_design_part)
+        self._update_design_actions()
+
+    def _design_edit_buttons(self) -> list[Any]:
+        return [self._design_ribbon.edit_buttons, self._bio_ribbon.edit_buttons]
+
+    def _update_design_actions(self) -> None:
+        history = self._design_history
+        selected = self._circuit_canvas.selected_part
+        for buttons in self._design_edit_buttons():
+            buttons.update(
+                can_undo=history.can_undo(),
+                undo_label=history.undo_label(),
+                selected_name=None if selected is None else selected.name,
+                has_parts=bool(self.state.data.parts),
+            )
+
+    def _on_design_history_changed(self) -> None:
+        self._update_design_actions()
+        # Keeps Edit → Undo/Redo in the module window's menu in step.
+        signal = getattr(getattr(self, "signals", None), "undo_state_changed", None)
+        if signal is not None:
+            signal.emit()
+
+    def _delete_selected_part(self) -> None:
+        index = self._circuit_canvas.selected_index
+        if index >= 0:
+            self.delete_design_part(index)
+
+    def delete_design_part(self, index: int) -> bool:
+        """Remove the part at ``index`` from the strand. Undo puts it back."""
+        parts = self.state.design_parts
+        if not 0 <= index < len(parts):
+            return False
+        self._design_history.sync()
+        removed = parts.pop(index)
+        self._replace_design(parts, f"Delete {removed.name}")
+        self._set_status(f"🗑 Removed {removed.name} from the design.")
+        return True
+
+    def reset_design(self) -> bool:
+        """Clear the whole strand and the circuit compiled from it. Undo restores it."""
+        if not self.state.data.parts and not self.state.data.circuit_nodes:
+            return False
+        self._design_history.sync()
+        self._replace_design([], "Reset Design")
+        self._set_status("⟲ Design reset. Undo brings the parts back.")
+        return True
+
+    def _replace_design(self, parts: list[Any], label: str) -> None:
+        """Put ``parts`` on the strand as one undoable step named ``label``."""
+        from ..analysis.simulation.topology import circuit_from_parts
+
+        self.state.design_parts = parts
+        if not parts:
+            self.state.set_circuit_components([])
+            self.state.set_circuit_edges([])
+        elif self.state.data.circuit_nodes:
+            # A stored circuit (the demo's) would otherwise outrank the strand
+            # in Circuit Simulation and keep simulating the deleted part.
+            components, edges = circuit_from_parts(parts)
+            self.state.set_circuit_components(components)
+            self.state.set_circuit_edges(edges)
+        self._design_history.record(label)
+        self._after_design_change()
+
+    def _apply_design_snapshot(self, snapshot: dict[str, Any]) -> None:
+        """Restore the strand and compiled circuit an undo or redo stepped to."""
+        data = self.state.data
+        data.parts = snapshot["parts"]
+        data.circuit_nodes = snapshot["circuit_nodes"]
+        data.circuit_edges = snapshot["circuit_edges"]
+        self._after_design_change()
+
+    def _after_design_change(self) -> None:
+        self._refresh_views_from_state()
+        self.state.state_changed()
+        if hasattr(self, "state_changed"):
+            self.state_changed.emit()
+
+    def _set_status(self, text: str) -> None:
+        label = getattr(self, "_status_label", None)
+        if label is not None:
+            label.setText(text)
+
+    # Edit → Undo/Redo in the module window, and Cmd+Z, act on the design.
+
+    def undo(self) -> bool:
+        """Step the design back one edit."""
+        label = self._design_history.undo_label()
+        if not self._design_history.undo():
+            return False
+        self._set_status(f"↶ Undid {label}.")
+        return True
+
+    def redo(self) -> bool:
+        """Re-apply the design edit last undone."""
+        label = self._design_history.redo_label()
+        if not self._design_history.redo():
+            return False
+        self._set_status(f"↷ Redid {label}.")
+        return True
+
+    def can_undo(self) -> bool:
+        return self._design_history.can_undo()
+
+    def can_redo(self) -> bool:
+        return self._design_history.can_redo()
+
+    def undo_text(self) -> str:
+        label = self._design_history.undo_label()
+        return f"Undo {label}" if label else "Undo"
+
+    def redo_text(self) -> str:
+        label = self._design_history.redo_label()
+        return f"Redo {label}" if label else "Redo"
 
     # ── Resource Lifecycle ────────────────────────────────────────────
 
