@@ -21,6 +21,7 @@ from Bio.SeqUtils import MeltingTemp
 from ..models.domain import GeneticFeature, PlasmidVector, Primer
 from ..parts.base import BiologicalPart
 from ..sequence_input import require_sequence
+from .design_outcome import PrimerCandidateSet, evaluate_design_outcome
 from .primer_rubric import PrimerRubric
 from .primer_screen import (
     RubricCheck,
@@ -468,7 +469,7 @@ class VectorAssemblyEngine:
         limit: int = 20,
         require_full_target: bool = False,
         max_pool: int = 24,
-    ) -> list[dict[str, Any]]:
+    ) -> PrimerCandidateSet:
         """Rank primer pairs for ``target_sequence`` against ``rubric``.
 
         Searches both the length window and an offset window at each end, so a
@@ -492,11 +493,21 @@ class VectorAssemblyEngine:
                 is going to ligate the product should set this.
 
         Returns:
-            Up to ``limit`` candidates, best first, each a dict with
-            ``forward``, ``reverse``, ``checks``, ``summary``, ``score``,
-            ``product_bp`` and ``tm_delta``. Ordered by rubric score, then by
-            how close the pair's Tm values sit to each other, then by how close
-            they sit to the target — correctness first, then balance.
+            A :class:`~.design_outcome.PrimerCandidateSet`: a list of up to
+            ``limit`` candidates, best first, each a dict with ``forward``,
+            ``reverse``, ``checks``, ``summary``, ``score``, ``product_bp`` and
+            ``tm_delta``. Ordered by rubric score, then by how close the pair's
+            Tm values sit to each other, then by how close they sit to the
+            target — correctness first, then balance.
+
+            The set additionally carries ``design_outcome``: whether any
+            candidate actually solves the problem, whether one would once a
+            named soft constraint were widened, or whether none does. A score
+            ranks candidates against each other and says nothing about whether
+            the best of them is usable, so the two questions are answered
+            separately. The list itself is unchanged, and so are the scores —
+            every existing caller that indexes or iterates the return value
+            keeps working.
 
         Raises:
             ValueError: the target is too short, or the rubric is inconsistent.
@@ -635,7 +646,13 @@ class VectorAssemblyEngine:
                 c["tm_delta"],
             )
         )
-        return candidates[:limit]
+        ranked = candidates[:limit]
+        # Judged on what the caller is handed, not on the whole internal pool:
+        # the outcome has to describe the list that will be shown, or the
+        # counts in it would not match the rows on screen. A passing candidate
+        # scores 1.0, which is the maximum, so it cannot be ranked out of the
+        # returned slice by a failing one.
+        return PrimerCandidateSet(ranked, evaluate_design_outcome(ranked, rub))
 
     @classmethod
     def design_primers(

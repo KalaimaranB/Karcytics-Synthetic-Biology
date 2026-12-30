@@ -86,9 +86,21 @@ class PlasmidAssemblyController(QObject):
     # without a view.
 
     def record_primer_design(
-        self, candidate: dict[str, Any], rubric: Any, n_candidates: int
+        self,
+        candidate: dict[str, Any],
+        rubric: Any,
+        n_candidates: int,
+        design_outcome: Any = None,
     ) -> None:
-        """Record the design and the screening that chose this candidate."""
+        """Record the design and the screening that chose this candidate.
+
+        ``design_outcome`` is the set-level verdict the engine returned beside
+        the candidates. It is written into the Methods paragraph because the
+        write-up is what gets handed in: a methods section that reports a top
+        candidate and its verdict, with no mention that nothing in the set
+        passed — or that a threshold was widened to make it pass — is the
+        document version of the same confidently-wrong answer.
+        """
         fwd, rev = candidate["forward"], candidate["reverse"]
         self.state.record_method(primer_step(fwd.target_tm, fwd.calculated_tm, rev.calculated_tm))
         summary = candidate.get("summary") or {}
@@ -98,6 +110,7 @@ class PlasmidAssemblyController(QObject):
                 n_candidates=n_candidates,
                 verdict=str(summary.get("verdict", "")),
                 checks_applied=[c["name"] for c in candidate.get("checks", [])],
+                design_outcome=design_outcome,
             )
         )
 
