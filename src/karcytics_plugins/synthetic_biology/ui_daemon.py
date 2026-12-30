@@ -89,6 +89,15 @@ if str(_SRC_DIR) not in sys.path:
 #    Hub runs after installing dependencies with a 120-second budget and does
 #    exactly these imports. By the time this line runs on a real machine, the
 #    font cache exists and the bytecode is compiled.
+from karcytics_plugins.synthetic_biology.ui.loading_screen import (  # noqa: E402
+    front,
+    use_colony_loader,
+)
+
+# First of all, so that the imports below already happen behind it.
+if __name__ == "__main__":
+    front.start("Synthetic Biology")
+
 from karcytics_plugins.synthetic_biology.analysis.startup import (  # noqa: E402
     EAGER_MODULES,
     WARM_MODULES,
@@ -175,6 +184,8 @@ def main() -> int | None:
             panel.status_message.connect(lambda msg: send_event("status_message", msg))
 
         return panel
+
+    use_colony_loader()
 
     run_ui_daemon(
         _build_panel,
