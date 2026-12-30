@@ -173,6 +173,7 @@ TAB_PLASMID = 2
 TAB_CIRCUIT_SIM = 4
 TAB_SIMULATE = 7
 TAB_DEMO = 10
+TAB_METHODS = 11
 
 
 def _run_circuit_sim(panel: object, hill_n: float | None = None) -> None:
@@ -276,8 +277,7 @@ def build_demo_tour_steps() -> list[TourStep]:
                 "needs for the Methods section and the final cloning report. Copy it, "
                 "or export BibTeX."
             ),
-            tab_index=TAB_CIRCUIT_SIM,
-            action=lambda panel: panel.open_methods_dialog(),  # type: ignore[attr-defined]
+            tab_index=TAB_METHODS,
         ),
         TourStep(
             title="Save and come back next week",

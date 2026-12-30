@@ -28,7 +28,11 @@ from ...analysis.assembly.vector_builder import VectorAssemblyEngine
 class PrimerCandidateWorker(OneShotWorkerThread):
     """Ranks primer candidates for a target off the GUI thread."""
 
-    candidates_ready = Signal(list)
+    # `object`, not `list`: the engine returns a PrimerCandidateSet, which is a
+    # list carrying the set-level `design_outcome` beside it. A `list` signal
+    # would copy it into a plain list and drop the verdict on the way to the
+    # view, which is exactly the information the view must not lose.
+    candidates_ready = Signal(object)
     error_occurred = Signal(str)
 
     def __init__(  # noqa: PLR0913 - each argument is an independent search setting
@@ -64,7 +68,7 @@ class PrimerCandidateWorker(OneShotWorkerThread):
             require_full_target=self.require_full_target,
             limit=self.limit,
         )
-        self.candidates_ready.emit(list(candidates))
+        self.candidates_ready.emit(candidates)
 
 
 class AmplificationWorker(OneShotWorkerThread):

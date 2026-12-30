@@ -30,6 +30,8 @@ from typing import Any
 
 from karcytics_sdk.plugin.citations import Citation, MethodStep, get, register, resolve, to_bibtex
 
+from .result_integrity import enforce_presentable
+
 CITATIONS: tuple[Citation, ...] = (
     Citation(
         key="allawi1997",
@@ -578,6 +580,7 @@ STEP_ORDER: tuple[str, ...] = (
     "restriction_digest",
     "gel_migration",
     "crispr_scan",
+    "ngs_alignment",
     "circuit_ode",
     "tellurium_ode",
     "tellurium_ssa",
@@ -651,12 +654,19 @@ def primer_screen_step(
     n_candidates: int,
     verdict: str,
     checks_applied: Sequence[str] = (),
+    design_outcome: Any = None,
 ) -> dict[str, Any]:
     """Primer screening. Reads its parameters off the rubric that was applied,
     so the write-up cannot claim thresholds the run did not use.
 
     Only the free-energy model is cited. The thresholds are conventions, and
     the description says so rather than letting a citation imply otherwise.
+
+    ``design_outcome`` is the set-level verdict, if the caller has one. A
+    "best verdict" on its own reads as a property of one candidate; whether
+    *any* candidate in the set was usable, and whether a threshold had to be
+    widened for it, is a different claim and is recorded as its own parameter.
+    Optional so existing callers keep working.
     """
     return _entry(
         "primer_screen",
@@ -682,8 +692,33 @@ def primer_screen_step(
             "candidates ranked": n_candidates,
             "best verdict": verdict,
             **({"checks": ", ".join(checks_applied)} if checks_applied else {}),
+            **_design_outcome_parameters(design_outcome),
         },
     )
+
+
+def _design_outcome_parameters(design_outcome: Any) -> dict[str, Any]:
+    """The set-level verdict as Methods parameters, or nothing if absent.
+
+    Read off the outcome rather than restated: the wording of what was
+    relaxed, and of what eliminated the candidates, is the analysis layer's and
+    the write-up quotes it.
+    """
+    if design_outcome is None:
+        return {}
+    parameters: dict[str, Any] = {
+        "design outcome": getattr(design_outcome, "status", ""),
+        "outcome summary": getattr(design_outcome, "summary", ""),
+    }
+    relaxation = getattr(design_outcome, "relaxation", None)
+    if relaxation is not None:
+        parameters["constraint relaxed"] = (
+            f"{relaxation.label} widened to {relaxation.relaxed_to} ({relaxation.provenance_label})"
+        )
+    blocking = tuple(getattr(design_outcome, "blocking_checks", ()) or ())
+    if blocking:
+        parameters["checks eliminating every candidate"] = ", ".join(blocking)
+    return parameters
 
 
 def amplification_step(
@@ -827,6 +862,54 @@ def crispr_step(
             # off-target score without its search space is the same unsupported
             # claim the UI was making (audit finding C-2(a)).
             "off-target search space": f"submitted sequence, {target_length:,} bp",
+        },
+    )
+
+
+def ngs_alignment_step(result: Any) -> dict[str, Any]:
+    """Read alignment and variant calling, for a result that may be cited.
+
+    Guarded rather than trusting. The alignment service in
+    ``analysis.empirical.ngs_alignment`` has no aligner behind it yet and
+    fabricates its variant calls; a Methods paragraph claiming reads were
+    aligned and variants called is the most consequential place that output
+    could land, because the write-up outlives the screen it was read off.
+
+    The refusal is an exception, not an omission. Dropping the step would
+    leave a write-up that simply does not mention NGS, which reads as "no
+    sequencing was analysed" — a different false statement, and a quieter one.
+    Whoever wires a real aligner in deletes nothing here: a trustworthy result
+    passes straight through.
+
+    Args:
+        result: An ``NGSAlignmentResult``, or anything carrying the same
+            integrity flags.
+
+    Returns:
+        The methods entry.
+
+    Raises:
+        UnpresentableResultError: the result is demonstration data, or its
+            inputs did not load, or the run failed.
+    """
+    enforce_presentable(result, context="the Methods write-up (demonstration data cannot be cited)")
+
+    reads = int(getattr(result, "total_reads_aligned", 0) or 0)
+    coverage = float(getattr(result, "mean_coverage", 0.0) or 0.0)
+    mapped = float(getattr(result, "mapped_percentage", 0.0) or 0.0)
+    variants = tuple(getattr(result, "variants", ()) or ())
+    return _entry(
+        "ngs_alignment",
+        f"Sequencing reads from {getattr(result, 'sample_name', 'the submitted file')} "
+        f"were aligned against the reference construct and screened for point "
+        f"mutations, frame-shifts and candidate CRISPR off-target edits, yielding "
+        f"{len(variants)} flagged variant{'s' if len(variants) != 1 else ''}",
+        (),
+        {
+            "reads aligned": f"{reads:,}",
+            "mean coverage": f"{coverage:.1f}x",
+            "mapped": f"{mapped:.1f}%",
+            "variants flagged": len(variants),
         },
     )
 
@@ -1008,6 +1091,7 @@ __all__ = [
     "amplification_step",
     "digest_step",
     "gel_step",
+    "ngs_alignment_step",
     "SOLVER_CITATIONS",
     "STEP_ORDER",
     "all_keys",

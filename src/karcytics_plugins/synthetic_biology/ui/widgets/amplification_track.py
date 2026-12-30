@@ -16,16 +16,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from karcytics_sdk.plugin.components import (
-    BioCaptionLabel,
-    BioSectionLabel,
-    Qt,
-    QWidget,
-)
+from karcytics_sdk.plugin.components import BioCaptionLabel, BioSectionLabel
 from karcytics_sdk.plugin.theme_fallback import Colors
-from PySide6.QtCore import QPointF, QRectF
+from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen, QPolygonF
-from PySide6.QtWidgets import QVBoxLayout
+from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 #: Outcome -> theme token, for the headline. The engine decides the outcome.
 _OUTCOME_COLOUR = {

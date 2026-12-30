@@ -5,8 +5,12 @@ with the parameters it used and the citation keys behind it — and renders it a
 a Materials & Methods paragraph with numbered references, ready to paste into a
 lab report, plus BibTeX for a reference manager.
 
-Non-modal on purpose: the guided demo tour opens it as one of its steps and
-moves on with Next, and a modal dialog would block the tour bar.
+The content lives in ``MethodsReferencesView``, a plain widget, so the main
+panel can host it as its last tab ("📚 Methods") and the guided demo tour can
+show it by switching tabs. ``MethodsReferencesDialog`` wraps the same view in a
+non-modal window for places that are not the main panel, such as the Plasmid
+Assembly tab's own "Methods & References" button that the Academy courses
+point at.
 """
 
 from __future__ import annotations
@@ -31,15 +35,13 @@ from PySide6.QtWidgets import (
 from ...analysis.citations import bibtex, cited_keys, methods_text
 
 
-class MethodsReferencesDialog(QDialog):
+class MethodsReferencesView(QWidget):
     """Methods paragraph, linked references, and BibTeX export for a workspace."""
 
     def __init__(self, state: Any, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.setObjectName("MethodsReferencesView")
         self.state = state
-        self.setWindowTitle("Methods & References")
-        self.setModal(False)
-        self.resize(820, 640)
         self._setup_ui()
         self._apply_theme()
         theme_manager.theme_changed.connect(self._apply_theme)
@@ -81,18 +83,15 @@ class MethodsReferencesDialog(QDialog):
         scroll.setWidget(self.references_panel)
         layout.addWidget(scroll, 3)
 
-        buttons = QHBoxLayout()
+        self.button_row = QHBoxLayout()
         self.btn_copy = PrimaryButton("Copy methods + references", self)
         self.btn_copy.clicked.connect(self.copy_to_clipboard)
         self.btn_bibtex = SecondaryButton("Export BibTeX…", self)
         self.btn_bibtex.clicked.connect(self.export_bibtex)
-        self.btn_close = SecondaryButton("Close", self)
-        self.btn_close.clicked.connect(self.close)
-        buttons.addWidget(self.btn_copy)
-        buttons.addWidget(self.btn_bibtex)
-        buttons.addStretch()
-        buttons.addWidget(self.btn_close)
-        layout.addLayout(buttons)
+        self.button_row.addWidget(self.btn_copy)
+        self.button_row.addWidget(self.btn_bibtex)
+        self.button_row.addStretch()
+        layout.addLayout(self.button_row)
 
     # ── Content ─────────────────────────────────────────────────────────
 
@@ -100,7 +99,7 @@ class MethodsReferencesDialog(QDialog):
         return list(getattr(self.state, "methods_log", []) or [])
 
     def refresh(self) -> None:
-        """Re-read the methods log; call whenever the dialog is (re)shown."""
+        """Re-read the methods log; called whenever the view is (re)shown."""
         log = self._log()
         self.methods_edit.setPlainText(methods_text(log, include_references=False))
         keys = cited_keys(log)
@@ -142,7 +141,7 @@ class MethodsReferencesDialog(QDialog):
 
     def _apply_theme(self) -> None:
         self.setStyleSheet(f"""
-            MethodsReferencesDialog {{ background: {Colors.BG_DARKEST}; }}
+            QWidget#MethodsReferencesView {{ background: {Colors.BG_DARKEST}; }}
             QLabel#MethodsIntro {{
                 color: {Colors.FG_SECONDARY};
                 font-size: {Fonts.SIZE_SMALL}px;
@@ -161,3 +160,38 @@ class MethodsReferencesDialog(QDialog):
                 font-size: {Fonts.SIZE_NORMAL}px;
             }}
         """)
+
+
+class MethodsReferencesDialog(QDialog):
+    """``MethodsReferencesView`` in its own non-modal window, with a Close button."""
+
+    def __init__(self, state: Any, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Methods & References")
+        self.setModal(False)
+        self.resize(820, 640)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self.view = MethodsReferencesView(state, self)
+        layout.addWidget(self.view)
+        self.btn_close = SecondaryButton("Close", self.view)
+        self.btn_close.clicked.connect(self.close)
+        self.view.button_row.addWidget(self.btn_close)
+        # The attributes callers and tests used before the view was split out.
+        self.state = state
+        self.methods_edit = self.view.methods_edit
+        self.references_panel = self.view.references_panel
+        self.btn_copy = self.view.btn_copy
+        self.btn_bibtex = self.view.btn_bibtex
+
+    def refresh(self) -> None:
+        self.view.refresh()
+
+    def full_text(self) -> str:
+        return self.view.full_text()
+
+    def copy_to_clipboard(self) -> None:
+        self.view.copy_to_clipboard()
+
+    def export_bibtex(self) -> None:
+        self.view.export_bibtex()

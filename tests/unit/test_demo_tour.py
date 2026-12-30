@@ -129,7 +129,7 @@ def test_tour_ends_with_the_write_up_and_saving():
 
 
 @pytest.mark.unit
-def test_tour_opens_methods_dialog_and_closes_it_when_moving_on(destroy_after, monkeypatch):
+def test_tour_shows_the_methods_tab_for_the_write_up(destroy_after, monkeypatch):
     from karcytics_plugins.synthetic_biology.ui.main_panel import SynBioPanel
 
     panel = destroy_after(SynBioPanel())
@@ -142,11 +142,11 @@ def test_tour_opens_methods_dialog_and_closes_it_when_moving_on(destroy_after, m
     while bar.current_index < write_up:
         bar.next_step()
 
-    dialog = panel._methods_dialog
-    assert dialog is not None and not dialog.isHidden()
-    text = dialog.methods_edit.toPlainText()
+    assert panel._tab_bar.currentIndex() == panel.METHODS_TAB
+    assert panel._central_stack.currentWidget() is panel.methods_view
+    text = panel.methods_view.methods_edit.toPlainText()
     assert "Protein dynamics of the 3-gene circuit" in text
     assert "solver = RK45" in text
 
-    bar.next_step()  # to the save step: the dialog must not cover it
-    assert dialog.isHidden()
+    bar.next_step()  # to the save step, back on Design
+    assert panel._central_stack.currentWidget() is not panel.methods_view

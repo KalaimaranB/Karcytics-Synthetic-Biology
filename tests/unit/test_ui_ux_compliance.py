@@ -34,14 +34,14 @@ def test_synbio_panel_triggers_update_check_on_begin_async_init(destroy_after):
         )
 
 
-def test_synbio_panel_tab_bar_has_icons_and_11_tabs(destroy_after):
-    """Verify that all 11 workspace tabs exist with standard iconography."""
+def test_synbio_panel_tab_bar_has_icons_and_12_tabs(destroy_after):
+    """Verify that all 12 workspace tabs exist with standard iconography."""
     panel = destroy_after(SynBioPanel())
     tab_bar = panel._tab_bar
     assert isinstance(tab_bar, QTabBar)
-    assert tab_bar.count() == 11
+    assert tab_bar.count() == 12
 
-    tab_titles = [tab_bar.tabText(i) for i in range(11)]
+    tab_titles = [tab_bar.tabText(i) for i in range(12)]
     assert "🎨 Design" in tab_titles[0]
     assert "🔬 Biological View" in tab_titles[1]
     assert "🧬 Plasmid Assembly" in tab_titles[2]
@@ -53,6 +53,7 @@ def test_synbio_panel_tab_bar_has_icons_and_11_tabs(destroy_after):
     assert "🔢 Quantitative Data" in tab_titles[8]
     assert "📦 Parts Catalogue" in tab_titles[9]
     assert "🚀 Demo Showcase" in tab_titles[10]
+    assert "📚 Methods" in tab_titles[11]
 
 
 def test_bio_tab_widget_structure():
@@ -229,27 +230,47 @@ def test_the_tab_row_does_not_duplicate_the_hub_workflow_opener(destroy_after):
     )
 
 
-def test_the_tab_row_keeps_save_methods_and_academy(destroy_after):
-    """Three controls, each of which the Hub cannot provide for this plugin.
+def test_the_tab_row_keeps_save_and_academy(destroy_after):
+    """Two controls, each of which the Hub cannot provide for this plugin.
 
     The save button is the SDK's own plugin-hosted split button and carries
     this workspace's unsaved-changes state, so it is not redundant with the
-    Hub's project save; Methods is generated from what this workspace ran; the
-    Academy catalogue is per-module.
+    Hub's project save; the Academy catalogue is per-module.
     """
     panel = destroy_after(SynBioPanel())
 
     assert panel._save_button.isVisibleTo(panel)
-    assert panel._btn_methods.isVisibleTo(panel)
     assert panel._btn_academy.isVisibleTo(panel)
 
 
-def test_the_methods_button_label_stays_short(destroy_after):
-    """It read "📚 Methods && References" and was the widest control in the row."""
+def test_methods_is_the_last_tab_not_a_button(destroy_after):
+    """Methods moved from a button beside the tab bar to the last tab."""
     panel = destroy_after(SynBioPanel())
 
-    assert panel._btn_methods.text() == "📚 Methods"
-    assert panel._btn_methods.toolTip(), "the short label needs the tooltip to explain it"
+    assert not hasattr(panel, "_btn_methods")
+    assert panel.METHODS_TAB == panel._tab_bar.count() - 1
+    assert panel._tab_bar.tabText(panel.METHODS_TAB) == "📚 Methods"
+
+    assert panel.show_methods_tab()
+    assert panel._tab_bar.currentIndex() == panel.METHODS_TAB
+    assert panel._central_stack.currentWidget() is panel.methods_view
+
+
+def test_the_methods_tab_rereads_the_log_when_shown(destroy_after, monkeypatch):
+    """Analyses run on other tabs must show up the next time Methods is opened."""
+    panel = destroy_after(SynBioPanel())
+    # Loading the demo would otherwise run the full simulations.
+    monkeypatch.setattr(panel._simulate_view, "plot_time_series", lambda *a, **k: None)
+    monkeypatch.setattr(panel.circuit_view, "_on_run_sim_clicked", lambda: None)
+    panel.show_methods_tab()
+    assert "Protein dynamics" not in panel.methods_view.methods_edit.toPlainText()
+
+    panel.show_tab(0)
+    panel.demo_showcase_view._on_load_demo_clicked()
+    panel.show_methods_tab()
+
+    assert "Protein dynamics" in panel.methods_view.methods_edit.toPlainText()
+    assert panel.methods_view.btn_bibtex.isEnabled()
 
 
 # ── Tab navigation, which the Academy drives ──────────────────────────────

@@ -57,6 +57,12 @@ from ...analysis import citations
 from ...analysis.assembly import gel as gel_engine
 from ...analysis.assembly import primer_export
 from ...analysis.assembly import restriction as rst
+from ...analysis.assembly.design_outcome import (
+    NO_SOLUTION,
+    RELAXED,
+    SATISFIED,
+    DesignOutcome,
+)
 from ...analysis.assembly.primer_rubric import PrimerRubric
 from ...analysis.citations import FEATURE_CITATIONS
 from ...analysis.models.domain import PlasmidVector
@@ -214,6 +220,9 @@ class PrimerDesignDialog(QDialog):
         self.setMinimumSize(1040, 760)
 
         self._candidates: list[dict] = []
+        # The engine's verdict on the last set, kept so the banner, the Methods
+        # write-up and the export all report the same one.
+        self._design_outcome: DesignOutcome | None = None
         # Held as attributes so Qt does not collect a thread mid-run.
         self._worker: PrimerCandidateWorker | None = None
         self._amp_worker: AmplificationWorker | None = None
@@ -358,6 +367,7 @@ class PrimerDesignDialog(QDialog):
                     methods=methods,
                     tail_enzymes=enzyme_names,
                     rubric_name=getattr(self._last_rubric, "name", ""),
+                    design_outcome=self._design_outcome,
                 )
             with open(path, "w", encoding="utf-8", newline="") as handle:
                 handle.write(payload)
@@ -377,7 +387,7 @@ class PrimerDesignDialog(QDialog):
         show_toast("Forward primer copied.")
 
     def _open_methods(self) -> None:
-        """Show the same Methods & References dialog the main panel uses."""
+        """Show the Methods & References write-up (the main panel's Methods tab) in a window."""
         from ..wizards.methods_dialog import MethodsReferencesDialog
 
         state = getattr(self.controller, "state", None)
@@ -694,6 +704,8 @@ class PrimerDesignDialog(QDialog):
     def _invalidate_candidates(self, reason: str) -> None:
         """Drop results computed against inputs that are no longer on screen."""
         self._candidates = []
+        self._design_outcome = None
+        self._set_caption(self.outcome_banner, "")
         self._design_request += 1
         self._amp_request += 1
         self.candidate_table.setRowCount(0)
@@ -752,6 +764,16 @@ class PrimerDesignDialog(QDialog):
     def _build_candidates_tab(self) -> QWidget:
         page = QWidget()
         column = QVBoxLayout(page)
+
+        # The set-level verdict, above the table rather than inside it. A
+        # ranked list looks like an answer whatever the rows say, so when no
+        # candidate actually passes, that has to be stated before the list is
+        # read — not inferred from a column of red FAILs.
+        self.outcome_banner = BioCaptionLabel("")
+        self.outcome_banner.setObjectName("primer_outcome_banner")
+        self.outcome_banner.setWordWrap(True)
+        self.outcome_banner.setVisible(False)
+        column.addWidget(self.outcome_banner)
 
         self.candidate_table = BioTableWidget()
         self.candidate_table.setObjectName("primer_candidate_table")
@@ -922,19 +944,58 @@ class PrimerDesignDialog(QDialog):
         self.status.setText(message)
         show_warning(self, title="Primer design failed", message=message)
 
-    def _on_candidates(self, candidates: list, request: int = 0) -> None:
+    def _on_candidates(self, candidates: Any, request: int = 0) -> None:
         if request and request != self._design_request:
             return  # a newer design run has already started
         self._set_running(False)
         self._candidates = list(candidates or [])
+        # The engine's verdict on the set as a whole, not re-derived here: a
+        # view that decided for itself whether a set of primers was usable
+        # would be making a scientific judgement.
+        self._design_outcome = getattr(candidates, "design_outcome", None)
         self._last_rubric = PrimerRubric()
         self._fill_candidate_table()
+        self._show_design_outcome()
         if not self._candidates:
             self.status.setText("No candidate primers could be generated for this region.")
             self.rubric_panel.clear()
             return
-        self.status.setText(f"{len(self._candidates)} candidates ranked.")
         self.candidate_table.selectRow(0)
+
+    def _show_design_outcome(self) -> None:
+        """Put the set-level verdict on screen, and insist on it when it is bad.
+
+        Three surfaces, deliberately: the status line (what just happened), a
+        banner that stays above the table (what the list means), and, for a set
+        nothing in it solves, a dialog — because a ranked table of failures
+        presented silently is read as a recommendation, and these are oligos
+        somebody pays to have made.
+        """
+        outcome = self._design_outcome
+        if outcome is None:
+            self._set_caption(self.outcome_banner, "")
+            self.status.setText(f"{len(self._candidates)} candidates ranked.")
+            return
+
+        self.status.setText(f"{len(self._candidates)} candidates ranked — {outcome.summary}")
+        banner = outcome.summary
+        if outcome.remediation:
+            banner = f"{banner} {outcome.remediation}"
+        self._set_caption(self.outcome_banner, banner if outcome.needs_warning else "")
+        self.outcome_banner.setStyleSheet(
+            f"color: {_OUTCOME_COLOUR.get(outcome.status, Colors.FG_PRIMARY)};"
+        )
+        if outcome.status == NO_SOLUTION and self._candidates:
+            show_warning(
+                self,
+                title="No usable primer pair",
+                message=(
+                    f"{outcome.summary}\n\n{outcome.remediation}\n\n"
+                    "The table below is still ranked, but ranking only orders "
+                    "candidates against each other — none of these is usable "
+                    "as designed."
+                ),
+            )
 
     def _fill_candidate_table(self) -> None:
         self.candidate_table.setRowCount(len(self._candidates))
@@ -976,7 +1037,10 @@ class PrimerDesignDialog(QDialog):
         # Record the design and screening that produced the pair now on screen.
         self._record(
             lambda: self.controller.record_primer_design(
-                candidate, self._last_rubric, len(self._candidates)
+                candidate,
+                self._last_rubric,
+                len(self._candidates),
+                design_outcome=self._design_outcome,
             )
         )
         self._run_amplification(candidate)
@@ -1038,6 +1102,14 @@ class PrimerDesignDialog(QDialog):
 
 
 #: Engine verdict -> theme token. The engine decides the verdict.
+#: How each set-level outcome is coloured. ``relaxed`` is a warning and not a
+#: success: the primers only pass a window that was moved for them.
+_OUTCOME_COLOUR = {
+    SATISFIED: Colors.ACCENT_SUCCESS,
+    RELAXED: Colors.ACCENT_WARNING,
+    NO_SOLUTION: Colors.ACCENT_DANGER,
+}
+
 _VERDICT_COLOUR = {
     "pass": Colors.ACCENT_SUCCESS,
     "fail": Colors.ACCENT_DANGER,

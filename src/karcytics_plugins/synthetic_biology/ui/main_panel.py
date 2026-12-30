@@ -63,6 +63,12 @@ class SynBioPanel(PluginBase):
     # ── Karcytics-required signals ────────────────────────────────────
     # state_changed and status_message are provided by PluginBase
     results_ready = Signal(object)
+
+    # Index of the "📚 Methods" tab, the last one in the bar.
+    METHODS_TAB = 11
+    PLASMID_TAB = SynBioAcademyContext.PLASMID_TAB
+    CRISPR_TAB = 3
+    DEMO_TAB = 10
     panel_ready = Signal()
     data_ready = Signal()
 
@@ -106,10 +112,10 @@ class SynBioPanel(PluginBase):
 
         # ── Build UI ──────────────────────────────────────────────────
         self.setStyleSheet(f"background: {Colors.BG_DARKEST};")
-        self._methods_dialog: Any = None
         self._setup_ui()
         self._setup_workspace_persistence()
         self._register_academy_courses()
+        self._setup_intro_animations()
 
     def _setup_services(self) -> None:
         """Initialize and wire all core analysis and UI services."""
@@ -152,6 +158,7 @@ class SynBioPanel(PluginBase):
         from .views.properties_view import PropertiesView
         from .views.simulate_view import SimulateView
         from .wizards.demo_tour import DemoTourBar, build_demo_tour_steps
+        from .wizards.methods_dialog import MethodsReferencesView
 
         # ── Controllers & Attached Views ──────────────────────────────
         self._plasmid_controller = PlasmidAssemblyController(self.state)
@@ -171,18 +178,20 @@ class SynBioPanel(PluginBase):
         )
         self.lab_execution_view = LaboratoryExecutionView()
         self.demo_showcase_view = DemoShowcaseView(self.state, main_panel=self)
+        self.methods_view = MethodsReferencesView(self.state)
         self.plasmid_tab = self.plasmid_view
         self.crispr_tab = self.crispr_view
         self.circuit_tab = self.circuit_view
         self.empirical_analytics_tab = self.empirical_analytics_view
         self.lab_execution_tab = self.lab_execution_view
         self.demo_showcase_tab = self.demo_showcase_view
+        self.methods_tab = self.methods_view
 
         # ── Top Tab Bar ───────────────────────────────────────────────
         self._tab_bar = QTabBar()
         self._tab_bar.setExpanding(False)
         self._tab_bar.setDocumentMode(True)
-        # Eleven tabs laid end to end ask for ~1,750 px, and that preferred
+        # Twelve tabs laid end to end ask for ~1,750 px, and that preferred
         # width propagated all the way up to the window, which then opened wider
         # than the display. Ignored means the layout stops asking for that width:
         # the bar still takes whatever room is going (it holds the stretch slot
@@ -201,6 +210,9 @@ class SynBioPanel(PluginBase):
         self._tab_bar.addTab("🔢 Quantitative Data")
         self._tab_bar.addTab("📦 Parts Catalogue")
         self._tab_bar.addTab("🚀 Demo Showcase")
+        # Methods is last on purpose: it writes up what the tabs before it ran.
+        # It used to be a button beside the tab bar that opened a dialog.
+        self._tab_bar.addTab("📚 Methods")
         self._tab_bar.currentChanged.connect(self._on_tab_changed)
         if hasattr(theme_manager, "apply_style"):
             theme_manager.apply_style(
@@ -233,11 +245,12 @@ class SynBioPanel(PluginBase):
                 """,
             )
         # ── Workspace controls beside the tab bar ─────────────────────
-        # Open / Methods & References / Save sit on the tab row so they are
-        # reachable from every tab. The Save button is the SDK's
+        # Academy and Save sit on the tab row so they are reachable from every
+        # tab. (Methods & References used to be here too; it is now the last
+        # tab.) The Save button is the SDK's
         # WorkspaceSaveButton: it shows unsaved state and splits into
         # "update" vs "save as new" on its own.
-        from karcytics_sdk.plugin.components import SecondaryButton, WorkspaceSaveButton
+        from karcytics_sdk.plugin.components import WorkspaceSaveButton
         from PySide6.QtWidgets import QHBoxLayout
 
         tab_row = QWidget(self)
@@ -249,7 +262,7 @@ class SynBioPanel(PluginBase):
         # "📂 Open" used to sit here and has been removed: opening a saved
         # workflow is the Hub's job, which lists them under Recent Sessions on
         # the workspace home screen, so this was a second door to one place
-        # competing for width with eleven tabs. `open_workspace()` is untouched
+        # competing for width with the tabs. `open_workspace()` is untouched
         # and still reachable programmatically.
         #
         # The save button stays. It is not a duplicate of anything the Hub
@@ -257,12 +270,6 @@ class SynBioPanel(PluginBase):
         # this workspace's unsaved-changes state (`set_dirty`, wired below in
         # `_setup_workspace_persistence`), and its menu already folds "Save As
         # New Workflow" into the same control.
-        self._btn_methods = SecondaryButton("📚 Methods", tab_row)
-        self._btn_methods.setToolTip(
-            "Materials & Methods paragraph and references for what this workspace ran"
-        )
-        self._btn_methods.clicked.connect(self.open_methods_dialog)
-
         self._save_button = WorkspaceSaveButton(tab_row)
         self._save_button.save_requested.connect(self.save_workspace_as)
         self._save_button.update_requested.connect(self.save_workspace)
@@ -274,7 +281,7 @@ class SynBioPanel(PluginBase):
         self._btn_academy = AcademyButton(self, tab_row)
         self._btn_academy.setToolTip("Guided courses for this module")
 
-        for control in (self._btn_methods, self._btn_academy, self._save_button):
+        for control in (self._btn_academy, self._save_button):
             tab_row_layout.addWidget(control)
         layout.addWidget(tab_row)
 
@@ -284,7 +291,6 @@ class SynBioPanel(PluginBase):
         self._demo_tour_bar = DemoTourBar(build_demo_tour_steps(), self)
         self._demo_tour_bar.setVisible(False)
         self._demo_tour_bar.step_changed.connect(self._on_demo_tour_step)
-        self._demo_tour_bar.tour_finished.connect(self.close_methods_dialog)
         layout.addWidget(self._demo_tour_bar)
 
         # ── Ribbon Stack ──────────────────────────────────────────────
@@ -301,6 +307,7 @@ class SynBioPanel(PluginBase):
         self._data_ribbon = PlaceholderRibbon("Quantitative Data Ribbon")
         self._catalogue_ribbon = CatalogueRibbon(self._factory)
         self._demo_ribbon = PlaceholderRibbon("Demo Showcase Ribbon")
+        self._methods_ribbon = PlaceholderRibbon("Methods & References")
 
         self._ribbon_stack.addWidget(self._design_ribbon)
         self._ribbon_stack.addWidget(self._bio_ribbon)
@@ -313,6 +320,7 @@ class SynBioPanel(PluginBase):
         self._ribbon_stack.addWidget(self._data_ribbon)
         self._ribbon_stack.addWidget(self._catalogue_ribbon)
         self._ribbon_stack.addWidget(self._demo_ribbon)
+        self._ribbon_stack.addWidget(self._methods_ribbon)
         layout.addWidget(self._ribbon_stack)
 
         # ── Central Views Stack ───────────────────────────────────────
@@ -334,6 +342,7 @@ class SynBioPanel(PluginBase):
         self._central_stack.addWidget(self._properties_view)
         self._central_stack.addWidget(self._catalogue_view)
         self._central_stack.addWidget(self.demo_showcase_view)
+        self._central_stack.addWidget(self.methods_view)
 
         layout.addWidget(self._central_stack, 1)
 
@@ -359,6 +368,92 @@ class SynBioPanel(PluginBase):
         self._apply_theme_styles()
         theme_manager.theme_changed.connect(self._apply_theme_styles)
 
+    # ── Intro animations ──────────────────────────────────────────────
+
+    def _setup_intro_animations(self) -> None:
+        """Arrange the two animations that belong to tabs."""
+        self._intro: Any = None
+        self._clicked_tab: int | None = None
+        self._tab_intros_due = {self.PLASMID_TAB, self.CRISPR_TAB}
+        # Only a click plays a tab's animation. Courses and the demo tour also
+        # switch tabs, and they point at widgets that have to be visible.
+        self._tab_bar.tabBarClicked.connect(self._on_tab_clicked)
+
+    def _on_tab_clicked(self, index: int) -> None:
+        self._clicked_tab = index
+
+    def _play_tab_intro(self, index: int) -> None:
+        """Play a tab's animation the first time its tab is clicked."""
+        clicked, self._clicked_tab = self._clicked_tab == index, None
+        if not clicked or index not in self._tab_intros_due:
+            return
+        self._tab_intros_due.discard(index)
+
+        from .widgets.intro_animations import CrisprIntro, PlasmidIntro
+
+        if index == self.PLASMID_TAB:
+            self._play_intro(PlasmidIntro, self.plasmid_view)
+        else:
+            sequence = self.crispr_view.target_seq_edit.toPlainText()
+            self._play_intro(CrisprIntro, self.crispr_view, sequence)
+
+    def play_demo_intro(self) -> None:
+        """Assemble the demo's circuit over the demo tab, once it is loaded.
+
+        The circuit it builds is the one now on the Design tab, so that is
+        where it lands when it ends or is skipped: the tour moves on to its
+        construct step rather than leaving the demo page showing again.
+        """
+        from .widgets.intro_animations import CircuitIntro
+
+        self._play_intro(
+            CircuitIntro,
+            self.demo_showcase_view,
+            self.state.design_parts,
+            self.state.get_simulation_result(),
+        )
+        if self._intro is not None:
+            self._intro.finished.connect(self._land_after_demo_intro)
+
+    def _land_after_demo_intro(self) -> None:
+        """Move the tour from the demo page to the construct it just built.
+
+        Only from where the animation left it: a presenter who already moved
+        on, or left the tour, keeps their place.
+        """
+        bar = self._demo_tour_bar
+        if bar.isHidden() or bar.current_index != 0:
+            return
+        if self._tab_bar.currentIndex() != self.DEMO_TAB:
+            return
+        bar.next_step()
+
+    def _play_intro(self, scene: Any, target: QWidget, *args: Any) -> None:
+        from .animation_settings import animations_enabled
+
+        self._stop_intro()
+        if not target.isVisible() or not animations_enabled():
+            return
+        self._intro = scene(target, *args)
+        self._intro.finished.connect(self._forget_intro)
+        self._intro.play()
+
+    def _stop_intro(self) -> None:
+        if self._intro is not None:
+            self._intro.finish()
+
+    def _forget_intro(self) -> None:
+        self._intro = None
+
+    def populate_preferences(self, dialog: Any) -> None:
+        """Add the Animations page to this window's Preferences dialog."""
+        from .animation_settings import AnimationPreferencesPage
+
+        inherited = getattr(super(), "populate_preferences", None)
+        if callable(inherited):
+            inherited(dialog)
+        dialog.add_page("Animations", AnimationPreferencesPage(dialog))
+
     def begin_async_init(self) -> None:
         """Chain Phase 2 async initialization to satisfy the Hub's Ready Gate protocol."""
         self.logger.info("[phase2] begin_async_init: initializing SynBio panel")
@@ -378,11 +473,36 @@ class SynBioPanel(PluginBase):
                     return
             except Exception:
                 pass
+            self._load_deferred_workflow()
             self.logger.info("[phase2] SynBioPanel panel_ready and data_ready emitting")
             self.panel_ready.emit()
             self.data_ready.emit()
 
         QTimer.singleShot(50, _complete_init)
+
+    def _load_deferred_workflow(self) -> None:
+        """Open the workflow the Hub started this module with, if there is one.
+
+        When a saved workflow is opened while the module is closed, the SDK
+        leaves it on ``_deferred_workflow_*`` before ``begin_async_init()``
+        and expects the panel to pick it up. The ready signals follow whatever
+        happens here: the Hub keeps its loading screen up until they arrive.
+        """
+        payload = getattr(self, "_deferred_workflow_payload", None)
+        if payload is None:
+            return
+        self._deferred_workflow_payload = None
+        try:
+            self.load_workflow(
+                payload,
+                filename=getattr(self, "_deferred_workflow_filename", None),
+                metadata=getattr(self, "_deferred_workflow_metadata", None),
+            )
+        except Exception as ex:
+            from karcytics_sdk.plugin.dialogs import show_error
+
+            self.logger.exception("The workflow this module was opened with did not load")
+            show_error(self, "Cannot open workflow", str(ex))
 
     def _on_part_added(self, part):
         """Handle a new part fetched from the ribbon.
@@ -410,6 +530,7 @@ class SynBioPanel(PluginBase):
 
     def _on_tab_changed(self, index: int) -> None:
         """Handle main tab changes to update ribbon and central view."""
+        self._stop_intro()
         self._ribbon_stack.setCurrentIndex(index)
 
         # Switch central view based on tab index
@@ -438,8 +559,14 @@ class SynBioPanel(PluginBase):
             self._central_stack.setCurrentWidget(self._catalogue_view)
         elif index == 10:  # noqa: PLR2004
             self._central_stack.setCurrentWidget(self.demo_showcase_view)
+        elif index == self.METHODS_TAB:
+            # The log grows as other tabs run analyses, so re-read it each time.
+            self.methods_view.refresh()
+            self._central_stack.setCurrentWidget(self.methods_view)
         else:
             self._central_stack.setCurrentWidget(self._circuit_canvas)
+
+        self._play_tab_intro(index)
 
     def _apply_theme_styles(self) -> None:
         """Dynamically refresh all UI colors based on the current theme."""
@@ -908,19 +1035,9 @@ class SynBioPanel(PluginBase):
 
     # ── Methods & References ──────────────────────────────────────────
 
-    def open_methods_dialog(self) -> None:
-        """Show the Methods & References dialog for this workspace (non-modal)."""
-        from .wizards.methods_dialog import MethodsReferencesDialog
-
-        if self._methods_dialog is None:
-            self._methods_dialog = MethodsReferencesDialog(self.state, self)
-        self._methods_dialog.refresh()
-        self._methods_dialog.show()
-        self._methods_dialog.raise_()
-
-    def close_methods_dialog(self) -> None:
-        if self._methods_dialog is not None:
-            self._methods_dialog.close()
+    def show_methods_tab(self) -> bool:
+        """Switch to the Methods tab, freshly re-read from the methods log."""
+        return self.show_tab(self.METHODS_TAB)
 
     # ── Guided demo tour ──────────────────────────────────────────────
 
@@ -939,10 +1056,6 @@ class SynBioPanel(PluginBase):
         step = self._demo_tour_bar.current_step
         if step is None:
             return
-
-        # A step that opened the Methods dialog should not leave it covering
-        # the next one; the step that wants it reopens it in its action.
-        self.close_methods_dialog()
 
         if 0 <= step.tab_index < self._tab_bar.count():
             self._tab_bar.setCurrentIndex(step.tab_index)
@@ -980,6 +1093,7 @@ class SynBioPanel(PluginBase):
     def cleanup(self) -> None:
         """Resource cleanup on plugin close."""
         self.logger.info("Cleaning up Synthetic Biology workspace...")
+        self._stop_intro()
 
         # 1. Teardown views with background workers
         for view_attr in (

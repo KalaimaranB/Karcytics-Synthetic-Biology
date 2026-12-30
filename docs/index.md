@@ -7,7 +7,6 @@ Welcome to the **Synthetic Biology Workspace** documentation — a Karcytics plu
 This module bridges the gap between computer science and biology by providing tools to:
 
 - **Design** biological logic gates (AND, OR, NOT) from standardized genetic parts
-- **Validate** circuit orthogonality to prevent signal crosstalk
 - **Simulate** circuit kinetics using ODE-based models with real biochemical parameters
 - **Visualize** protein concentrations over time with oscilloscope-style graphs
 

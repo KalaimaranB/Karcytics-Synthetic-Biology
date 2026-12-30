@@ -21,16 +21,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from karcytics_sdk.plugin.components import (
-    BioCaptionLabel,
-    BioSectionLabel,
-    BioTableWidget,
-    QLabel,
-    Qt,
-    QWidget,
-)
+from karcytics_sdk.plugin.components import BioCaptionLabel, BioSectionLabel, BioTableWidget
 from karcytics_sdk.plugin.theme_fallback import Colors
-from PySide6.QtWidgets import QVBoxLayout
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from .provenance_badge import ProvenanceBadge
 
@@ -174,8 +168,6 @@ class RubricPanel(QWidget):
         colour: str | None = None,
         tooltip: str = "",
     ) -> None:
-        from karcytics_sdk.plugin.components import QTableWidget  # noqa: F401
-
         item = _table_item(text)
         if colour:
             from PySide6.QtGui import QBrush, QColor

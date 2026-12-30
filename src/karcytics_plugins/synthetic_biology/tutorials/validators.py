@@ -194,6 +194,71 @@ class TailAdded(_ContextValidator):
         )
 
 
+class BothTailsAdded(_ContextValidator):
+    """Both 5' tails carry something.
+
+    Cloning a fragment into a vector needs a site at each end, so the capstone
+    asks for both rather than either. Kept separate from :class:`TailAdded`
+    instead of becoming a flag on it: the two steps teach different things, and
+    a validator whose meaning depends on a constructor argument is one a reader
+    has to go and look up.
+    """
+
+    def check(self, app_state: Any, context: Any = None) -> bool:  # noqa: ARG002
+        dialog = _context(context).primer_dialog
+        return dialog.has_forward_tail and dialog.has_reverse_tail
+
+    def describe(self, app_state: Any, context: Any = None) -> ValidationFailure | None:  # noqa: ARG002
+        dialog = _context(context).primer_dialog
+        if dialog.has_forward_tail and not dialog.has_reverse_tail:
+            return ValidationFailure(
+                reason="Forward is done. Now the **Reverse 5' tail** — `AAGCTT` is HindIII."
+            )
+        if dialog.has_reverse_tail and not dialog.has_forward_tail:
+            return ValidationFailure(
+                reason="Reverse is done. Now the **Forward 5' tail** — `GAATTC` is EcoRI."
+            )
+        return ValidationFailure(
+            reason=(
+                "Both boxes this time: `GAATTC` (EcoRI) into **Forward 5' tail** and `AAGCTT` "
+                "(HindIII) into **Reverse 5' tail**. One site per end is what lets the product "
+                "go into a cut vector the right way round."
+            )
+        )
+
+
+class TargetTmMovedOff(_ContextValidator):
+    """The learner changed **Target Tm** away from the value it starts on.
+
+    The point of the step is that the number is an input the learner owns, not
+    a constant, so the check is "you moved it", not "you moved it to 58" — any
+    deliberate value satisfies it.
+    """
+
+    #: What the spin box starts on, and what the rubric's ``target_tm`` default
+    #: is. Not read from the rubric here: a course step must not quietly change
+    #: meaning because a department shipped a rubric with a different default.
+    DEFAULT_C = 60.0
+    #: Smaller than the spin box's own step, so a single click satisfies it.
+    MIN_CHANGE_C = 0.5
+
+    def check(self, app_state: Any, context: Any = None) -> bool:  # noqa: ARG002
+        target = _context(context).primer_dialog.target_tm
+        if not target:
+            return False
+        return abs(target - self.DEFAULT_C) >= self.MIN_CHANGE_C
+
+    def describe(self, app_state: Any, context: Any = None) -> ValidationFailure | None:  # noqa: ARG002
+        if not _context(context).primer_dialog.is_open:
+            return ValidationFailure(reason="The dialog closed. Reopen **🧬 Design Primers**.")
+        return ValidationFailure(
+            reason=(
+                f"Move **Target Tm** off {self.DEFAULT_C:g} °C — up or down, it does not matter "
+                "which. We will put it back before designing anything."
+            )
+        )
+
+
 class MethodRecorded(_ContextValidator):
     """A given analysis kind reached the Methods log.
 
