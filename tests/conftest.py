@@ -304,10 +304,9 @@ class MockComponents:
     BioScrollArea = DummyScrollArea
     BioProgressDialog = DummyProgressDialog
 
-    # The real karcytics_sdk.plugin.components re-exports these Qt primitives,
-    # so views may legitimately import layouts and containers from the SDK
-    # rather than from PySide6. Without them here __getattr__ hands back a
-    # MagicMock and any widget built on one is itself a Mock.
+    # The SDK stopped re-exporting these Qt primitives in 3.4, and
+    # test_sdk_compatibility.py keeps src/ from importing them from here. They
+    # stay so that nothing a test builds is quietly a MagicMock.
     QWidget = QWidget
     QVBoxLayout = QVBoxLayout
     QHBoxLayout = QHBoxLayout
