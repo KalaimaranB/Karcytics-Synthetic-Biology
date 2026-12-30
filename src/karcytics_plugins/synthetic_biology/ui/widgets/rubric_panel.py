@@ -27,10 +27,10 @@ from karcytics_sdk.plugin.components import (
     BioTableWidget,
     QLabel,
     Qt,
-    QVBoxLayout,
     QWidget,
 )
 from karcytics_sdk.plugin.theme_fallback import Colors
+from PySide6.QtWidgets import QVBoxLayout
 
 from .provenance_badge import ProvenanceBadge
 
