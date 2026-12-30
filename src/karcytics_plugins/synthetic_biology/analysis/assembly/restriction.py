@@ -46,6 +46,8 @@ No Qt imports: ``analysis/`` stays free of PySide6.
 
 from __future__ import annotations
 
+import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -202,22 +204,76 @@ class DigestResult:
 # ── Enzyme lookup ──────────────────────────────────────────────────────
 
 
-def _enzyme_by_name(name: str) -> Any:
-    """Resolve an enzyme name against the REBASE set Biopython ships."""
+_NAME_HINT = "Names are case-sensitive, e.g. 'EcoRI', 'BsaI', 'HindIII'."
+
+#: What separates enzyme names written in one string: "BamHI,HindIII",
+#: "BamHI; HindIII" and "BamHI HindIII" all name the same two enzymes.
+_NAME_SEPARATORS = re.compile(r"[,;\s]+")
+
+
+def _lookup(name: str) -> Any | None:
     for enzyme in AllEnzymes:
         if str(enzyme) == name:
             return enzyme
-    raise UnknownEnzymeError(
-        f"{name!r} is not in Biopython's REBASE enzyme set. "
-        "Names are case-sensitive, e.g. 'EcoRI', 'BsaI', 'HindIII'."
-    )
+    return None
 
 
-def resolve_enzymes(names: str | Any) -> tuple[Any, ...]:
-    """Resolve one name or an iterable of names to Biopython enzyme objects."""
-    if isinstance(names, str):
-        names = [names]
-    return tuple(_enzyme_by_name(n) if isinstance(n, str) else n for n in names)
+def _enzyme_by_name(name: str) -> Any:
+    """Resolve an enzyme name against the REBASE set Biopython ships."""
+    enzyme = _lookup(name)
+    if enzyme is None:
+        raise UnknownEnzymeError(f"{name!r} is not in Biopython's REBASE enzyme set. {_NAME_HINT}")
+    return enzyme
+
+
+def _split_names(text: str) -> list[str]:
+    return [token for token in _NAME_SEPARATORS.split(text) if token]
+
+
+def resolve_enzymes(names: str | Iterable[str | Any]) -> tuple[Any, ...]:
+    """Resolve enzyme names, or Biopython enzyme objects, to enzyme objects.
+
+    A string may name several enzymes separated by commas, semicolons or
+    whitespace, and a string inside an iterable is split the same way (one
+    level only). Order is kept as written and exact duplicates are dropped.
+    Matching stays case-sensitive, as REBASE names are. Every name that does
+    not resolve is reported in a single :class:`UnknownEnzymeError`, so a typo
+    in a list does not hide a second one behind it.
+
+    An empty iterable resolves to ``()``, as callers use it to mean "no
+    enzymes". A string with no name in it is a mistake and raises.
+    """
+    items: Iterable[str | Any] = [names] if isinstance(names, str) else names
+
+    tokens: list[str | Any] = []
+    saw_string = False
+    for item in items:
+        if isinstance(item, str):
+            saw_string = True
+            tokens.extend(_split_names(item))
+        else:
+            tokens.append(item)
+
+    if saw_string and not tokens:
+        raise UnknownEnzymeError(f"No enzyme name was given. {_NAME_HINT}")
+
+    resolved: list[Any] = []
+    unknown: list[str] = []
+    for token in tokens:
+        enzyme = _lookup(token) if isinstance(token, str) else token
+        if enzyme is None:
+            if token not in unknown:
+                unknown.append(token)
+        elif enzyme not in resolved:
+            resolved.append(enzyme)
+
+    if unknown:
+        listed = ", ".join(repr(name) for name in unknown)
+        verb = "is" if len(unknown) == 1 else "are"
+        raise UnknownEnzymeError(
+            f"{listed} {verb} not in Biopython's REBASE enzyme set. {_NAME_HINT}"
+        )
+    return tuple(resolved)
 
 
 def enzyme_info(name: str) -> dict[str, Any]:

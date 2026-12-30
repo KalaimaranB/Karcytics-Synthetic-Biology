@@ -29,7 +29,7 @@
         "src/karcytics_plugins/synthetic_biology/analysis/assembly/primer_rubric.py": "c97037c1e80b0ff0cb02e525ae0940f43dec0b0d0800b524eb88250e7586120a",
         "src/karcytics_plugins/synthetic_biology/analysis/assembly/primer_screen.py": "1334f0c20361806afd9e7c822c43b6c0fa00503072e3e5a6ecec8d924750df19",
         "src/karcytics_plugins/synthetic_biology/analysis/assembly/protocol_engine.py": "988443c390804f6538b7c149e24bc90abcb5a6850b15fec6353d06cdf1f09035",
-        "src/karcytics_plugins/synthetic_biology/analysis/assembly/restriction.py": "bcbd080b942276e90d5950bab4e21be5c3aa9a7a79dca84162f07e4766e94642",
+        "src/karcytics_plugins/synthetic_biology/analysis/assembly/restriction.py": "fd21c4196cf20c6a393326117833f1c21540dca4cc2028fbb5641a6211b366b1",
         "src/karcytics_plugins/synthetic_biology/analysis/assembly/thermodynamics.py": "2d500b75f2218303a7e6e85bb5905ca01dfd5c311232be8198cb4cb189bf87cb",
         "src/karcytics_plugins/synthetic_biology/analysis/assembly/vector_builder.py": "f89a4834e9ac31b13074cf24b8dca180bd6719e3b91e7f88b3f2fb503a0e4f1a",
         "src/karcytics_plugins/synthetic_biology/analysis/catalogue/__init__.py": "ff159057ecd06fecc5e96147eb95091c8176c3fc546117799e4c5580b132e987",

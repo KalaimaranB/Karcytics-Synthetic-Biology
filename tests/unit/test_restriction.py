@@ -14,7 +14,7 @@ Two independent references, as in phase 1's thermodynamics tests:
 from __future__ import annotations
 
 import pytest
-from Bio.Restriction import BsaI, EcoRI, HindIII, PstI, SmaI
+from Bio.Restriction import BamHI, BsaI, EcoRI, HindIII, PstI, SmaI
 from Bio.Seq import Seq
 
 from karcytics_plugins.synthetic_biology.analysis.assembly import restriction as rst
@@ -282,6 +282,103 @@ def test_enzyme_info_reports_rebase_geometry():
 def test_an_unknown_enzyme_says_so_clearly():
     with pytest.raises(rst.UnknownEnzymeError, match="not in Biopython's REBASE"):
         rst.find_sites("AAAA", "NotAnEnzyme")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "written",
+    ["BamHI,HindIII", "BamHI, HindIII", "BamHI;HindIII", "BamHI HindIII"],
+)
+def test_several_names_in_one_string_resolve_in_the_order_written(written):
+    assert rst.resolve_enzymes(written) == (BamHI, HindIII)
+
+
+@pytest.mark.unit
+def test_the_order_written_is_kept_not_sorted():
+    assert rst.resolve_enzymes("HindIII,BamHI") == (HindIII, BamHI)
+
+
+@pytest.mark.unit
+def test_a_single_name_resolves_as_before():
+    assert rst.resolve_enzymes("EcoRI") == (EcoRI,)
+
+
+@pytest.mark.unit
+def test_a_list_of_names_is_unchanged():
+    assert rst.resolve_enzymes(["EcoRI", "HindIII"]) == (EcoRI, HindIII)
+
+
+@pytest.mark.unit
+def test_a_list_of_enzyme_objects_is_unchanged():
+    assert rst.resolve_enzymes([EcoRI, HindIII]) == (EcoRI, HindIII)
+
+
+@pytest.mark.unit
+def test_an_empty_list_still_resolves_to_nothing():
+    """Callers pass () to mean "no enzymes"; that is not a naming mistake."""
+    assert rst.resolve_enzymes([]) == ()
+
+
+@pytest.mark.unit
+def test_a_comma_string_inside_a_list_is_flattened():
+    assert rst.resolve_enzymes(["BamHI,HindIII"]) == (BamHI, HindIII)
+    assert rst.resolve_enzymes(["EcoRI", "BamHI, HindIII"]) == (EcoRI, BamHI, HindIII)
+
+
+@pytest.mark.unit
+def test_an_exact_duplicate_is_dropped_keeping_order():
+    assert rst.resolve_enzymes("BamHI,HindIII,BamHI") == (BamHI, HindIII)
+    assert rst.resolve_enzymes(["HindIII", "BamHI", HindIII]) == (HindIII, BamHI)
+
+
+@pytest.mark.unit
+def test_enzymes_sharing_a_site_are_not_duplicates():
+    """SmaI and XmaI both read CCCGGG but cut differently; both must stay."""
+    assert [str(e) for e in rst.resolve_enzymes("SmaI,XmaI")] == ["SmaI", "XmaI"]
+
+
+@pytest.mark.unit
+def test_a_duplicated_enzyme_digests_like_the_single_enzyme():
+    template = "AAAAGGATCCAAAAAAAAAAGGATCCAAAA"
+    once = rst.digest(template, "BamHI")
+    twice = rst.digest(template, "BamHI,BamHI")
+    assert once.cut is True
+    assert twice.enzymes == once.enzymes == ("BamHI",)
+    assert twice.sites == once.sites
+    assert twice.fragments == once.fragments
+
+
+@pytest.mark.unit
+def test_double_digest_accepts_a_comma_string():
+    from_string = rst.digest(DIGEST_TEMPLATE, "EcoRI,HindIII")
+    from_pair = rst.double_digest(DIGEST_TEMPLATE, "EcoRI", "HindIII")
+    assert from_string.fragments == from_pair.fragments
+
+
+@pytest.mark.unit
+def test_every_unknown_name_is_reported_at_once():
+    with pytest.raises(rst.UnknownEnzymeError) as caught:
+        rst.resolve_enzymes("BamHI,NotAnEnzyme,AlsoFake")
+    message = str(caught.value)
+    assert "'NotAnEnzyme'" in message
+    assert "'AlsoFake'" in message
+    assert "BamHI" not in message
+    assert "not in Biopython's REBASE" in message
+    assert "case-sensitive" in message
+    assert "'EcoRI', 'BsaI', 'HindIII'" in message
+
+
+@pytest.mark.unit
+def test_matching_stays_case_sensitive():
+    with pytest.raises(rst.UnknownEnzymeError, match="'bamhi'"):
+        rst.resolve_enzymes("bamhi")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("written", ["", ", ,", "  ", ";"])
+def test_a_string_with_no_name_in_it_says_so(written):
+    with pytest.raises(rst.UnknownEnzymeError, match="No enzyme name was given"):
+        rst.resolve_enzymes(written)
 
 
 @pytest.mark.unit
