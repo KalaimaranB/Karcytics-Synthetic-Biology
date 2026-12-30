@@ -84,3 +84,12 @@ mkdocs serve
 ## License
 
 [PolyForm Noncommercial License 1.0.0](LICENSE). Part of the Karcytics ecosystem.
+
+## Credits
+
+- Gate and part data follow the Cello user constraint files (UCF) from the CIDAR/Voigt
+  lab's Cello 2.0. The Cello 2.0 manuscript (Jones et al., *Nature Protocols*, 2022) is at
+  <https://hdl.handle.net/1721.1/148592>; it isn't copied here, because its author
+  version is licensed CC BY-NC-SA 4.0.
+- Parts in `catalogue.json` come from the iGEM Registry of Standard Biological Parts
+  (<https://parts.igem.org>).

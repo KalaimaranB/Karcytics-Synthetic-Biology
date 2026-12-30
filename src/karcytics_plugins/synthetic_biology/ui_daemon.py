@@ -181,6 +181,7 @@ def main() -> int | None:
         window_title="Synthetic Biology",
         window_size=(1400, 900),
         plugin_id="synthetic_biology",
+        icon_path=Path(__file__).parent / "icon.png",
     )
     return 0
 

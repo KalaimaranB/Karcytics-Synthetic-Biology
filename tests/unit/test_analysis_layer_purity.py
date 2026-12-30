@@ -9,6 +9,7 @@ not layering, and no test asserted it. This file is that gate.
 from __future__ import annotations
 
 import ast
+import os
 import sys
 from pathlib import Path
 
@@ -74,11 +75,17 @@ def test_the_primer_engine_is_importable_without_a_display():
         "assert t.duplex_delta_g('GCGC', 'CGCG') < 0;"
         "print('ok')"
     )
+    # No display, but keep what lets the OS name the home folder: the SDK looks
+    # it up at import time, and Windows can't without USERPROFILE (or SYSTEMROOT).
+    env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": "src", "QT_QPA_PLATFORM": "offscreen"}
+    for name in ("HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "SYSTEMROOT"):
+        if name in os.environ:
+            env[name] = os.environ[name]
     result = subprocess.run(
         [sys.executable, "-c", code],
         capture_output=True,
         text=True,
-        env={"PATH": "/usr/bin:/bin", "PYTHONPATH": "src", "QT_QPA_PLATFORM": "offscreen"},
+        env=env,
         check=False,
     )
     assert result.returncode == 0, result.stderr[-1500:]

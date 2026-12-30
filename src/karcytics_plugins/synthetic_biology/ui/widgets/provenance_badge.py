@@ -20,10 +20,10 @@ from karcytics_sdk.plugin.components import (
     BioCaptionLabel,
     QHBoxLayout,
     QLabel,
-    QVBoxLayout,
     QWidget,
 )
 from karcytics_sdk.plugin.theme_fallback import Colors
+from PySide6.QtWidgets import QVBoxLayout
 
 # Imported for its registration side effect: this badge renders citation keys
 # through the SDK registry, which raises on an unknown key. Importing the

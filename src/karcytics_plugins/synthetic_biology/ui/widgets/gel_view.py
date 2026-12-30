@@ -26,12 +26,12 @@ from karcytics_sdk.plugin.components import (
     BioScrollArea,
     BioSectionLabel,
     Qt,
-    QVBoxLayout,
     QWidget,
 )
 from karcytics_sdk.plugin.theme_fallback import Colors, Fonts
 from PySide6.QtCore import QPointF, QRectF, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen
+from PySide6.QtWidgets import QVBoxLayout
 
 from ...analysis.assembly.gel import DEFAULT_MAX_BP, DEFAULT_MIN_BP
 
