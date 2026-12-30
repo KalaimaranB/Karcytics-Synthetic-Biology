@@ -1,7 +1,7 @@
 [project]
 name = "synthetic-biology-module"
 version = "0.3.0"
-description = "Biological logic gate construction, orthogonality checking, and kinetic simulation for synthetic genetic circuits."
+description = "Biological logic gate construction and kinetic simulation for synthetic genetic circuits."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
@@ -93,8 +93,8 @@ format.
 Known limitations
 - Off-target search covers loaded sequences only; no genome FASTA loading yet.
 - Codon-usage and promoter-motif findings of the audit remain open at Medium.
-- Orthogonality checking is described in this module's summary but is not \
-implemented.
+- Orthogonality (crosstalk) checking between circuit parts is not implemented \
+yet.
 """
 # Files the SDK signer leaves out of security.json. This is NOT the packaging
 # list: what reaches an end user is decided by EXCLUDE_PATTERNS in
@@ -111,7 +111,7 @@ tags = ["synthetic biology", "logic gates", "genetic circuits", "CRISPR", "kinet
 homepage = "https://github.com/KalaimaranB/Karcytics-SyntheticBiology"
 description = """
 A scientist-centric environment for designing, validating, and simulating biological logic gates and \
-synthetic genetic circuits. Includes orthogonality checking, CRISPR gRNA design, kinetic simulation, \
+synthetic genetic circuits. Includes CRISPR gRNA design, kinetic simulation, \
 SBOL part catalogue, and plasmid assembly workflows.\
 """
 authors = [
