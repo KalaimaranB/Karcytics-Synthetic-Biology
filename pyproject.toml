@@ -1,6 +1,6 @@
 [project]
 name = "synthetic-biology-module"
-version = "0.3.0"
+version = "0.3.1"
 description = "Biological logic gate construction and kinetic simulation for synthetic genetic circuits."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -51,7 +51,7 @@ where = ["src"]
 synthetic_biology = "karcytics_plugins.synthetic_biology:initialize"
 
 [tool.karcytics.plugin]
-released_at = "2026-11-30"
+released_at = "2026-12-29"
 id = "synthetic_biology"
 display_name = "Synthetic Biology"
 name = "Synthetic Biology Module"
@@ -62,39 +62,42 @@ environment = ".venv"
 requirements = "requirements.txt"
 is_beta = true
 release_notes = """
-Adds Cyto Academy to this module, and fixes a first-launch failure that could \
-stop the module opening at all.
+Makes the module say so when it does not have an answer. A primer design that \
+satisfies nothing now reports that, demonstration data can no longer reach an \
+export or a methods section, and the summary no longer claims a feature that \
+is not implemented.
 
 New
-- Cyto Academy course "Plasmid Assembly: From Sequence to Gel": a 25-minute \
-guided walkthrough that loads a sequence, designs and screens a primer pair, \
-adds a restriction tail, and reads the predicted product and gel. It teaches \
-which numbers the module computed, which are conventions it chose, and which \
-decisions remain the user's.
-- Sequence entry by paste and by drag-and-drop, alongside file import. Raw \
-bases, FASTA and GenBank are all accepted on every route, the format is \
-detected from the content rather than the file extension, and every change \
-made to a pasted sequence is reported rather than applied silently.
+- Primer design reports an outcome for the whole candidate set, not only for \
+each candidate: satisfied, relaxed, or no acceptable design. Previously the \
+best of twenty failing candidates was shown with a high score and nothing said \
+that none of them met the constraints.
+- Where a conventional window is the only thing in the way, the search widens \
+it one step at a time and names the bound it moved and its new value. \
+Constraints whose failure changes what the experiment does, such as self-dimer \
+and template uniqueness, are never relaxed. The ranked list, the exported CSV \
+and the methods entry all carry the outcome.
 
 Corrected
-- A first launch on a new installation could exceed the host's startup budget \
-and fail with "Virtual Environment connection failed", because the plugin \
-built its plotting font cache before reporting itself ready. That work now \
-happens once, during installation. Time to ready on a cold cache went from \
-25.3 s to 3.2 s against a 30 s limit.
-- Installation now verifies the plugin's virtual environment before reporting \
-success, so a dependency that installs but cannot be imported is named at \
-install time instead of failing later during an analysis.
-- A file dropped on the Plasmid Assembly tab was silently ignored unless it \
-was a part from the palette; an unsupported file now says what it found.
-- A file whose contents did not match its extension was read as the wrong \
-format.
+- The NGS alignment view returns demonstration data, not a measurement of your \
+file. It was labelled only in the view. The label now travels with the result \
+and with every variant row, variant export refuses a demonstration result, and \
+a methods entry built from one fails rather than quietly leaving the \
+sequencing step out of the paragraph.
+- A digest with several enzymes named in one string, such as "BamHI,HindIII", \
+reported the whole string as an unknown enzyme. Commas, semicolons and spaces \
+now separate names, and an unknown name is reported alongside the others \
+rather than stopping at the first.
+- The module summary and the documentation said the module validates circuit \
+orthogonality. It does not, and the claim is gone from both.
 
 Known limitations
 - Off-target search covers loaded sequences only; no genome FASTA loading yet.
 - Codon-usage and promoter-motif findings of the audit remain open at Medium.
 - Orthogonality (crosstalk) checking between circuit parts is not implemented \
 yet.
+- NGS alignment is demonstration data only. Reads are not aligned to your \
+construct, and nothing computed from them is presentable.
 """
 # Files the SDK signer leaves out of security.json. This is NOT the packaging
 # list: what reaches an end user is decided by EXCLUDE_PATTERNS in
