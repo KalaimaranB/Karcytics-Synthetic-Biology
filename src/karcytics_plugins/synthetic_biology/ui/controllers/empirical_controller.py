@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from karcytics_sdk.plugin import get_logger
 from PySide6.QtCore import QObject, Signal
 
+from ...analysis.citations import ngs_alignment_step
 from ...analysis.empirical.fcs_ingestion import (
     FCSDataIngestionService,
     FCSEventData,
@@ -21,8 +23,11 @@ from ...analysis.models.domain import (
     CircuitEdge,
     PlasmidVector,
 )
+from ...analysis.result_integrity import assess
 from ...analysis.state import SynBioState
 from ..workers.base_worker import BaseSDKWorker
+
+logger = get_logger(__name__, "synthetic_biology")
 
 
 class EmpiricalWorker(BaseSDKWorker):
@@ -128,11 +133,35 @@ class EmpiricalAnalyticsController(QObject):
             plasmid=ref_plasmid,
             parent=self,
         )
+        worker.ngs_done.connect(self.record_ngs_alignment)
         worker.ngs_done.connect(self.ngs_aligned.emit)
         worker.error_occurred.connect(self.error_raised.emit)
         worker.finished.connect(lambda: self._remove_worker(worker))
         self._active_workers.append(worker)
         worker.start()
+
+    def record_ngs_alignment(self, result: NGSAlignmentResult) -> None:
+        """Write a real alignment into the Methods log, and only a real one.
+
+        The division of labour with :func:`citations.ngs_alignment_step` is
+        deliberate. That builder raises on anything it may not cite, because a
+        caller that hands it demonstration data has made a mistake and a
+        write-up has no banner to show instead. This method is the caller, and
+        it asks first — today's alignment service fabricates its calls, so
+        asking is the difference between a Methods log with no NGS sentence
+        and an exception thrown inside a worker's signal on every run.
+
+        Nothing is lost by the omission: the user is looking at the
+        integrity banner in the NGS tab at the same moment, so nothing has been
+        presented as a measurement that the write-up then fails to mention.
+        When a real aligner is wired in, its results start being written up
+        here with no further change.
+        """
+        verdict = assess(result)
+        if not verdict.presentable:
+            logger.info("NGS alignment not recorded in the Methods log: %s", verdict.headline)
+            return
+        self.state.record_method(ngs_alignment_step(result))
 
     def run_ml_optimization(
         self,

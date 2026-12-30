@@ -131,7 +131,13 @@ class CircuitMLOptimizationEngine:
         components: list[CircuitComponent],
         edges: list[CircuitEdge],
         fcs_data: FCSEventData,
-        ngs_data: NGSAlignmentResult | None = None,  # noqa: ARG003 — reserved for future NGS-based fitting
+        # Reserved for future NGS-based fitting and currently ignored: nothing
+        # here reads it, so no variant frequency reaches a fit. Whoever wires it
+        # up passes it through `result_integrity.enforce_presentable` first —
+        # today's alignment service fabricates its calls, and a fit weighted by
+        # invented variant frequencies would report a measurement that never
+        # happened.
+        ngs_data: NGSAlignmentResult | None = None,  # noqa: ARG003
         sim_params: SimulationParameters | None = None,
     ) -> HillOptimizationResult:
         """Perform non-linear least-squares parameter fitting against FCS data."""
