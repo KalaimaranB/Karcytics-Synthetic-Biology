@@ -32,6 +32,14 @@ result" is a statement about data integrity, not about layout, and the
 standing rule is that no view may hold such a judgement. The rendering of the
 verdict is a view's business and lives in ``ui/widgets/integrity_banner.py``.
 
+An engine that fabricates data states so outright, by setting
+``integrity_level`` where it fabricates it; :func:`assess` takes that over any
+flag it would otherwise infer. The inference is kept for payloads that predate
+the field. Where a refusal cannot be rendered to a user — an export, a report,
+the Methods paragraph — :func:`enforce_presentable` raises
+:class:`UnpresentableResultError` rather than letting the step be dropped in
+silence, because an absent step reads as "this was never run".
+
 This module reads flags by duck-typing rather than importing the payload
 classes, so a new result type is covered the moment it carries the same field
 names, and so ``analysis/`` grows no new internal coupling.
@@ -60,6 +68,16 @@ FAILED = "failed"
 
 #: Every level other than this one must not be presented as a result.
 PRESENTABLE_LEVELS = (TRUSTWORTHY,)
+
+#: Every level this module knows. A payload declaring a level outside this set
+#: is treated as not having declared one, rather than silently trusted.
+LEVELS = (TRUSTWORTHY, DEMO, INVALID, FAILED)
+
+#: The field a payload may set to declare its own level outright, instead of
+#: leaving :func:`assess` to infer one from ``is_mock`` / ``is_valid`` /
+#: ``success``. An engine that fabricates data sets this where it fabricates
+#: it, so no consumer has to recognise a flag combination to find out.
+INTEGRITY_FIELD = "integrity_level"
 
 #: Headline shown in place of, or above, the numbers. Short enough for a banner
 #: and specific enough to act on.
@@ -112,9 +130,15 @@ def _flag(payload: Any, name: str, default: Any = None) -> Any:
 def assess(payload: Any) -> ResultIntegrity:
     """Decide whether ``payload`` may be presented to a user as a result.
 
-    Checked in order of how badly the payload would mislead: demonstration
-    data first, because a fabricated number that looks computed is worse than
-    an obvious failure; then invalid input; then self-reported failure.
+    A level the payload declares in ``integrity_level`` is taken first, and
+    only when it is one this module knows. Declaring :data:`TRUSTWORTHY` is
+    *not* short-circuiting, though: the remaining flags are still read, so a
+    payload cannot vouch for itself past its own ``success=False``.
+
+    Otherwise, flags are checked in order of how badly the payload would
+    mislead: demonstration data first, because a fabricated number that looks
+    computed is worse than an obvious failure; then invalid input; then
+    self-reported failure.
 
     A payload carrying none of these flags is trustworthy. That default is
     safe only because the flags are opt-in on the engine side and every engine
@@ -136,6 +160,13 @@ def assess(payload: Any) -> ResultIntegrity:
     status = str(_flag(payload, "status_message", "") or "")
     error = str(_flag(payload, "error_message", "") or "")
 
+    # A declared level outranks every inferred one. An engine that fabricates
+    # data knows that it did; leaving each consumer to deduce it from a flag
+    # combination is how the same defect lands twice.
+    declared = str(_flag(payload, INTEGRITY_FIELD, "") or "")
+    if declared in LEVELS and declared != TRUSTWORTHY:
+        return ResultIntegrity(declared, _HEADLINES[declared], status or error)
+
     if _flag(payload, "is_mock", False):
         return ResultIntegrity(DEMO, _HEADLINES[DEMO], status)
 
@@ -148,6 +179,58 @@ def assess(payload: Any) -> ResultIntegrity:
         return ResultIntegrity(FAILED, _HEADLINES[FAILED], status or error)
 
     return ResultIntegrity(TRUSTWORTHY)
+
+
+class UnpresentableResultError(RuntimeError):
+    """Raised when a payload that may not be presented was handed to a gate.
+
+    For the paths where silence is itself a misrepresentation: an export, a
+    report, or the Methods paragraph. A view can branch on
+    :attr:`ResultIntegrity.presentable` and render a banner instead, because
+    the user is standing in front of it. A file written to disk, or a write-up
+    that simply leaves a step out, carries no banner and no absence — the
+    reader cannot tell that something was dropped, so the caller is stopped
+    instead.
+
+    Attributes:
+        verdict: The assessment that refused the payload.
+        context: What was being built, in the caller's words.
+    """
+
+    def __init__(self, verdict: ResultIntegrity, context: str):
+        self.verdict = verdict
+        self.context = context
+        detail = f" {verdict.detail}" if verdict.detail else ""
+        super().__init__(
+            f"Refusing to use a '{verdict.level}' result for {context}: "
+            f"{verdict.headline or 'this payload may not be presented as a result'}."
+            f"{detail}"
+        )
+
+
+def enforce_presentable(payload: Any, *, context: str) -> ResultIntegrity:
+    """Assess ``payload`` and raise unless it may be presented as a result.
+
+    The hard-failure counterpart to :func:`require_presentable`. Use it where
+    a refusal cannot be rendered — building export rows, a report, or a
+    Methods entry — so demonstration data fails the build loudly instead of
+    being dropped where no reader would notice.
+
+    Args:
+        payload: Any result object.
+        context: What the result was about to be used for, named the way the
+            message should read, e.g. ``"the NGS variant export"``.
+
+    Returns:
+        The verdict, which is always presentable.
+
+    Raises:
+        UnpresentableResultError: the payload is demo, invalid or failed.
+    """
+    verdict = assess(payload)
+    if not verdict.presentable:
+        raise UnpresentableResultError(verdict, context)
+    return verdict
 
 
 def require_presentable(payload: Any) -> ResultIntegrity:
@@ -166,10 +249,14 @@ def require_presentable(payload: Any) -> ResultIntegrity:
 __all__ = [
     "DEMO",
     "FAILED",
+    "INTEGRITY_FIELD",
     "INVALID",
+    "LEVELS",
     "PRESENTABLE_LEVELS",
     "TRUSTWORTHY",
     "ResultIntegrity",
+    "UnpresentableResultError",
     "assess",
+    "enforce_presentable",
     "require_presentable",
 ]

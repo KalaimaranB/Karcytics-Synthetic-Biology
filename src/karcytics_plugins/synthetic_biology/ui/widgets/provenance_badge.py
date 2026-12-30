@@ -16,14 +16,9 @@ from __future__ import annotations
 from typing import Any
 
 from karcytics_sdk.plugin.citation_widgets import CitationLabel
-from karcytics_sdk.plugin.components import (
-    BioCaptionLabel,
-    QHBoxLayout,
-    QLabel,
-    QVBoxLayout,
-    QWidget,
-)
+from karcytics_sdk.plugin.components import BioCaptionLabel
 from karcytics_sdk.plugin.theme_fallback import Colors
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 # Imported for its registration side effect: this badge renders citation keys
 # through the SDK registry, which raises on an unknown key. Importing the

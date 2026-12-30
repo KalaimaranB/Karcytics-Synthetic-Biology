@@ -30,6 +30,8 @@ from typing import Any
 
 from karcytics_sdk.plugin.citations import Citation, MethodStep, get, register, resolve, to_bibtex
 
+from .result_integrity import enforce_presentable
+
 CITATIONS: tuple[Citation, ...] = (
     Citation(
         key="allawi1997",
@@ -578,6 +580,7 @@ STEP_ORDER: tuple[str, ...] = (
     "restriction_digest",
     "gel_migration",
     "crispr_scan",
+    "ngs_alignment",
     "circuit_ode",
     "tellurium_ode",
     "tellurium_ssa",
@@ -831,6 +834,54 @@ def crispr_step(
     )
 
 
+def ngs_alignment_step(result: Any) -> dict[str, Any]:
+    """Read alignment and variant calling, for a result that may be cited.
+
+    Guarded rather than trusting. The alignment service in
+    ``analysis.empirical.ngs_alignment`` has no aligner behind it yet and
+    fabricates its variant calls; a Methods paragraph claiming reads were
+    aligned and variants called is the most consequential place that output
+    could land, because the write-up outlives the screen it was read off.
+
+    The refusal is an exception, not an omission. Dropping the step would
+    leave a write-up that simply does not mention NGS, which reads as "no
+    sequencing was analysed" — a different false statement, and a quieter one.
+    Whoever wires a real aligner in deletes nothing here: a trustworthy result
+    passes straight through.
+
+    Args:
+        result: An ``NGSAlignmentResult``, or anything carrying the same
+            integrity flags.
+
+    Returns:
+        The methods entry.
+
+    Raises:
+        UnpresentableResultError: the result is demonstration data, or its
+            inputs did not load, or the run failed.
+    """
+    enforce_presentable(result, context="the Methods write-up (demonstration data cannot be cited)")
+
+    reads = int(getattr(result, "total_reads_aligned", 0) or 0)
+    coverage = float(getattr(result, "mean_coverage", 0.0) or 0.0)
+    mapped = float(getattr(result, "mapped_percentage", 0.0) or 0.0)
+    variants = tuple(getattr(result, "variants", ()) or ())
+    return _entry(
+        "ngs_alignment",
+        f"Sequencing reads from {getattr(result, 'sample_name', 'the submitted file')} "
+        f"were aligned against the reference construct and screened for point "
+        f"mutations, frame-shifts and candidate CRISPR off-target edits, yielding "
+        f"{len(variants)} flagged variant{'s' if len(variants) != 1 else ''}",
+        (),
+        {
+            "reads aligned": f"{reads:,}",
+            "mean coverage": f"{coverage:.1f}x",
+            "mapped": f"{mapped:.1f}%",
+            "variants flagged": len(variants),
+        },
+    )
+
+
 def circuit_ode_step(
     components: Sequence[Any],
     edges: Sequence[Any],
@@ -1008,6 +1059,7 @@ __all__ = [
     "amplification_step",
     "digest_step",
     "gel_step",
+    "ngs_alignment_step",
     "SOLVER_CITATIONS",
     "STEP_ORDER",
     "all_keys",

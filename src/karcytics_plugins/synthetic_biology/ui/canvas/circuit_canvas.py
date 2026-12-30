@@ -21,6 +21,14 @@ from ...analysis.parts.components import (
     sgRNA,
 )
 
+# Part-type colours are SBOL glyph conventions, not theme chrome
+PROMOTER_COLOUR = "#2ecc71"
+RBS_COLOUR = "#9b59b6"
+CDS_COLOUR = "#e74c3c"
+TERMINATOR_COLOUR = "#e67e22"
+INSULATOR_COLOUR = "#f1c40f"
+SGRNA_COLOUR = "#1abc9c"
+
 
 class CircuitScene(DirtyTrackingGraphicsScene):
     """QGraphicsScene for biological circuit diagram with SDK dirty-tracking."""
@@ -45,13 +53,12 @@ class CircuitCanvas(DirtyTrackingGraphicsView):
         # Font for labels
         self._font = QFont("Helvetica Neue", 10)
 
-        # Part-type colours are SBOL glyph conventions, not theme chrome
-        self.c_promoter = QColor("#2ecc71")
-        self.c_rbs = QColor("#9b59b6")
-        self.c_cds = QColor("#e74c3c")
-        self.c_terminator = QColor("#e67e22")
-        self.c_insulator = QColor("#f1c40f")
-        self.c_sgrna = QColor("#1abc9c")
+        self.c_promoter = QColor(PROMOTER_COLOUR)
+        self.c_rbs = QColor(RBS_COLOUR)
+        self.c_cds = QColor(CDS_COLOUR)
+        self.c_terminator = QColor(TERMINATOR_COLOUR)
+        self.c_insulator = QColor(INSULATOR_COLOUR)
+        self.c_sgrna = QColor(SGRNA_COLOUR)
 
         self._apply_theme_styles()
 
