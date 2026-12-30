@@ -410,3 +410,43 @@ def test_a_primer_saved_before_screening_existed_still_loads():
     assert primer.hairpin_dg is None
     # Annealing length is still derivable from what the old record did carry.
     assert primer.annealing_length == len("GAATTCATGAGTAAAGGAGAAGAA") - len("GAATTC")
+
+
+@pytest.mark.unit
+def test_a_workflow_opened_with_the_module_loads_before_the_ready_signals(destroy_after, qtbot):
+    """Opening a saved workflow while the module is closed hands the payload
+    over on ``_deferred_workflow_payload``, which nothing used to read.
+    """
+    from karcytics_plugins.synthetic_biology.ui.main_panel import SynBioPanel
+
+    saved = SynBioState()
+    saved.design_parts = [Promoter(id="p1", name="pLac", sequence="ATGC")]
+
+    panel = destroy_after(SynBioPanel())
+    panel._deferred_workflow_payload = build_payload(saved)
+    panel._deferred_workflow_filename = "saved.json"
+    parts_when_ready: list[list[str]] = []
+    panel.data_ready.connect(
+        lambda: parts_when_ready.append([p.id for p in panel.state.design_parts])
+    )
+
+    with qtbot.waitSignal(panel.data_ready, timeout=3000):
+        panel.begin_async_init()
+
+    assert parts_when_ready == [["p1"]]
+    assert panel._save_button.has_workflow
+
+
+@pytest.mark.unit
+def test_a_broken_deferred_workflow_still_lets_the_module_open(destroy_after, qtbot, monkeypatch):
+    from karcytics_plugins.synthetic_biology.ui.main_panel import SynBioPanel
+
+    panel = destroy_after(SynBioPanel())
+    panel._deferred_workflow_payload = {"anything": 1}
+
+    def _raise(*_args, **_kwargs):
+        raise RuntimeError("damaged file")
+
+    monkeypatch.setattr(panel, "load_workflow", _raise)
+    with qtbot.waitSignal(panel.data_ready, timeout=3000):
+        panel.begin_async_init()

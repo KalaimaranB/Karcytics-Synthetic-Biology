@@ -74,6 +74,59 @@ DIMER_FORWARD = "AAAAAAAAAAAAGGGCCC"
 DIMER_REVERSE = "AAAAAAAAAAAAGGGCCC"
 
 
+#: A 134 bp synthetic ORF whose first and last ~30 bases are inverted repeats
+#: of CAGCTG, which is its own reverse complement. Every primer that has to sit
+#: on an end of this target therefore contains its own reverse complement and
+#: forms a stable self-dimer, so with full coverage required there is no
+#: acceptable pair at all — not a pair that merely scores badly. This is the
+#: fixture for a design problem with no solution.
+DIMER_PRONE_ORF = (
+    "ATGCAGCTGCCAGCTGGCAGCTGCCAGCTGG"
+    "AAAGGTGATGCAACATACGGAAAACTTACCCTTAAATTTATTTGCACTACTGGAAAACTACCTGTTCCATGG"
+    "CCAGCTGGCAGCTGCCAGCTGGCAGCTGTAA"
+)
+
+#: A pET-style expression backbone, in the order the real vector has it: T7
+#: promoter, lac operator, RBS, the His tag and thrombin site, then the multiple
+#: cloning site the insert goes into, the T7 terminator, and stubs standing in
+#: for the kanamycin marker and the origin. Synthetic throughout — it is the
+#: right *shape* for an ORF-into-pET cloning question, not a copy of pET-28a.
+PET_T7_PROMOTER = "TAATACGACTCACTATAG"
+PET_LAC_OPERATOR = "GGAATTGTGAGCGGATAACAATT"
+PET_RBS = "AAGGAGATATACAT"
+PET_HIS_TAG = "ATGGGCAGCAGCCATCATCATCATCATCACAGCAGCGGCCTGGTGCCGCGCGGCAGCCAT"
+PET_MCS = "GGATCCGAATTCGAGCTCCGTCGACAAGCTTGCGGCCGCACTCGAG"
+PET_T7_TERMINATOR = "CTAGCATAACCCCTTGGGGCCTCTAAACGGGTCTTGAGGGGTTTTTTG"
+PET_MARKER_STUB = "ATGAGCCATATTCAACGGGAAACGTCTTGCTCGAGGCCGCGATTAAATTCCAACATGGA"
+PET_ORIGIN_STUB = "TTGAGATCCTTTTTTTCTGCGCGTAATCTGCTGCTTGCAAACAAAAAAACCACCGCTACC"
+
+
+def _pet_upstream() -> str:
+    """Everything 5' of the insert: promoter through the EcoRI site of the MCS."""
+    cut = PET_MCS.index("GAATTC") + len("GAATTC")
+    return PET_T7_PROMOTER + PET_LAC_OPERATOR + PET_RBS + PET_HIS_TAG + PET_MCS[:cut]
+
+
+def pet_style_vector(insert: str) -> str:
+    """A pET-style construct with ``insert`` cloned into the MCS.
+
+    Returned as FASTA text so a test can take the path a student's file takes:
+    parse it with the engine, then design primers against a region of the
+    parsed sequence rather than against a bare string.
+    """
+    upstream = _pet_upstream()
+    downstream = PET_MCS[PET_MCS.index("GAATTC") + len("GAATTC") :] + PET_T7_TERMINATOR
+    sequence = upstream + insert + downstream + PET_MARKER_STUB + PET_ORIGIN_STUB
+    lines = "\n".join(sequence[i : i + 60] for i in range(0, len(sequence), 60))
+    return f">pET_style_test_vector synthetic, {len(sequence)} bp\n{lines}\n"
+
+
+def insert_region(insert: str) -> tuple[int, int]:
+    """Where ``insert`` sits in :func:`pet_style_vector`, 0-based half-open."""
+    upstream = _pet_upstream()
+    return len(upstream), len(upstream) + len(insert)
+
+
 #: A template containing the forward primer footprint twice, so a single pair
 #: yields two products of different length.
 def repeated_site_template() -> str:

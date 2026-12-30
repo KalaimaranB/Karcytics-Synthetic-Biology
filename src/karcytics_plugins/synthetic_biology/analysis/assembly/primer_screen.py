@@ -137,6 +137,21 @@ def _label_of(*fields: str) -> str:
     return "our convention"
 
 
+def provenance_of(*fields: str) -> str:
+    """Public name for :func:`_provenance_of`, for layers above this one.
+
+    ``design_outcome`` labels a threshold it widened the same way a check
+    labels the threshold it applied, and it should read that from here rather
+    than re-deriving it from ``THRESHOLD_PROVENANCE``.
+    """
+    return _provenance_of(*fields)
+
+
+def label_of(*fields: str) -> str:
+    """Public name for :func:`_label_of`; see :func:`provenance_of`."""
+    return _label_of(*fields)
+
+
 def _mechanism_of(*fields: str) -> tuple[str, ...]:
     """Citation keys for the shape of the rule these fields parameterise."""
     keys: dict[str, None] = {}
