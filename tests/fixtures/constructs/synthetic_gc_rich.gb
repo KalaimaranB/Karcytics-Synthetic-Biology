@@ -1,0 +1,45 @@
+LOCUS       synthetic_gc_rich        843 bp    DNA     linear   SYN 31-DEC-2026
+DEFINITION  synthetic GC-rich test construct.
+ACCESSION   synthetic_gc_rich
+VERSION     synthetic_gc_rich
+KEYWORDS    .
+SOURCE      synthetic construct
+  ORGANISM  synthetic construct
+            .
+COMMENT     SYNTHETIC. Not a real plasmid or a real gene. Generated for the
+            golden-file regression corpus with random.Random(seed=20261231) over
+            a composition-biased codon pool, so that the construct sits above
+            65% GC. Regenerating it is not necessary and would invalidate the
+            golden file; the sequence here is the fixture.
+FEATURES             Location/Qualifiers
+     misc_feature    1..120
+                     /label="upstream filler"
+                     /note="synthetic"
+     CDS             121..723
+                     /label="synthetic ORF"
+                     /codon_start=1
+                     /product="hypothetical test protein"
+                     /translation="MGGCAPPAGAGQTRCGRCLPPPEPTPACGRLVCARQTPRVEALLQ
+                     GGAVRLAGAQPGGTGAGACGACAAGGRARGTLRRPLRGLVPERPVGARAGEPRGGLPPG
+                     CARQGPAEACVCAPGAVPATRRCVRGLCACGPRCTAQELAQCALRVALAARAGRPELQR
+                     GATRRGLEETLVRCPLGGLPTRPRERRPRRLVELARV"
+     misc_feature    724..843
+                     /label="downstream filler"
+                     /note="synthetic"
+ORIGIN
+        1 gtcgacgatg tatcgctttg ggtgttttcg ttagttgcct acgttatggt gaggtgtgtt
+       61 ggggtaatgt tgatgagtgg gccgtgaggt ttattgttag tgggtcgtgc ggagatgtga
+      121 atggggggct gcgcgccgcc ggccggcgcg ggccagacgc gctgcgggcg gtgcctgccg
+      181 ccccccgagc cgacgcccgc gtgcgggcgc ctggtgtgcg cgcgccagac gccccgggtg
+      241 gaggcgctgc tgcagggggg ggccgtgcgc ctggcgggcg cgcagccggg gggcacgggg
+      301 gccggcgcgt gcggggcgtg cgccgccggg gggcgggccc gcggcacgct gcgccgcccc
+      361 ctgcgggggc tggtgcccga gcgccccgtg ggggcgcggg cgggcgagcc gcgcggcggc
+      421 ctgcccccgg gctgcgcgcg gcaggggccg gcggaggcgt gcgtgtgcgc cccgggcgcg
+      481 gtgccggcca cgcggcgctg cgtgcgcggg ctgtgcgcgt gcggcccgcg gtgcacggcc
+      541 caggagctgg cccagtgcgc cctgcgggtg gccctggcgg cccgggccgg gcgccccgag
+      601 ctgcagcggg gcgcgacgcg gcgcgggctg gaggagacgc tggtgcggtg cccgctgggg
+      661 ggcctgccca cgcggccccg ggagcggcgc ccgcgccggc tggtggagct ggcgcgcgtg
+      721 taaggatttg gagtggatag tgaatcaggg gtttcttgcg atggatttgg tgccttgatt
+      781 agttttgatg ggttggggtg ggatttgtgt ggcggtgtgg gtatgatgga gtccggtttt
+      841 ggg
+//

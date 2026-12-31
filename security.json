@@ -13,6 +13,7 @@
         "mkdocs.yml": "77588a2bceebf7d0f6dd71ecf92dcc1215d0f99b2006bd96852218bd073d6eae",
         "scripts/check_commit_msg.py": "c9a81d8e4c67fed88bc0dda286051a490e42a2d590c1dea191cac567bce65021",
         "scripts/packaging_smoke.py": "4183919f151985b28c12955b6175ef225d05a28412008cbc1921c6b994f7c39d",
+        "scripts/regenerate_golden.py": "6e1d89582c5dffb12157e61a408f296e78d402a2eacf6655e3122b4574742e97",
         "scripts/run_demo_showcase.py": "e0cc3524af5a8a8880f742d6daee50ac7d859aaa4ab058abd81cfa9a80596ef0",
         "scripts/verify_security_ledger.py": "69405385893e17e4a0700a425eba981c9cf893b7f61c2bf8c93678264fc8ef96",
         "src/karcytics_plugins/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",

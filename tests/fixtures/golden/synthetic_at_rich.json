@@ -1,0 +1,111 @@
+{
+  "amplicon": {
+    "amplicon_count": 1,
+    "lengths": [
+      580
+    ]
+  },
+  "construct": {
+    "feature_count": 3,
+    "gc_percent": 25.26690391459075,
+    "is_circular": false,
+    "length": 843
+  },
+  "digest": {
+    "cut": false,
+    "enzymes": [
+      "BamHI",
+      "EcoRI",
+      "HindIII",
+      "NdeI",
+      "PstI",
+      "SalI",
+      "XbaI",
+      "XhoI"
+    ],
+    "fragment_lengths": [
+      843
+    ],
+    "sites": []
+  },
+  "features": [
+    {
+      "end": 120,
+      "length": 120,
+      "name": "upstream filler",
+      "segments": [
+        [
+          0,
+          120
+        ]
+      ],
+      "start": 0,
+      "strand": 1,
+      "type": "misc_feature",
+      "wraps_origin": false
+    },
+    {
+      "end": 723,
+      "length": 603,
+      "name": "synthetic ORF",
+      "segments": [
+        [
+          120,
+          723
+        ]
+      ],
+      "start": 120,
+      "strand": 1,
+      "type": "cds",
+      "wraps_origin": false
+    },
+    {
+      "end": 843,
+      "length": 120,
+      "name": "downstream filler",
+      "segments": [
+        [
+          723,
+          843
+        ]
+      ],
+      "start": 723,
+      "strand": 1,
+      "type": "misc_feature",
+      "wraps_origin": false
+    }
+  ],
+  "gel": {
+    "bands": [
+      {
+        "at_edge": false,
+        "out_of_range": false,
+        "relative_mobility": 0.5370862126876288,
+        "size_bp": 843
+      }
+    ]
+  },
+  "name": "synthetic_at_rich",
+  "primers": {
+    "candidate_count": 20,
+    "outcome_relaxed": null,
+    "outcome_status": "no_solution",
+    "target_bp": 603,
+    "target_end": 723,
+    "target_start": 120,
+    "top": {
+      "forward": "TATAATAGAATTATATTTATGAAATCAATT",
+      "forward_annealing_length": 30,
+      "forward_gc": 10.0,
+      "forward_tm": 51.15,
+      "product_bp": 580,
+      "reverse": "TTATTCTATAAAATATTTCATATCTGTTCA",
+      "reverse_annealing_length": 30,
+      "reverse_gc": 16.7,
+      "reverse_tm": 54.47,
+      "score": 0.8571,
+      "verdict": "fail"
+    }
+  },
+  "provenance": "Synthetic. 843 bp at about 25% GC, the mirror of the GC-rich case: low-GC primers reach the target Tm only by growing long."
+}

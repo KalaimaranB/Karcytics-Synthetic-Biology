@@ -1,0 +1,45 @@
+LOCUS       synthetic_at_rich        843 bp    DNA     linear   SYN 31-DEC-2026
+DEFINITION  synthetic AT-rich test construct.
+ACCESSION   synthetic_at_rich
+VERSION     synthetic_at_rich
+KEYWORDS    .
+SOURCE      synthetic construct
+  ORGANISM  synthetic construct
+            .
+COMMENT     SYNTHETIC. Not a real plasmid or a real gene. Generated for the
+            golden-file regression corpus with random.Random(seed=20261232) over
+            a composition-biased codon pool, so that the construct sits below
+            35% GC. Regenerating it is not necessary and would invalidate the
+            golden file; the sequence here is the fixture.
+FEATURES             Location/Qualifiers
+     misc_feature    1..120
+                     /label="upstream filler"
+                     /note="synthetic"
+     CDS             121..723
+                     /label="synthetic ORF"
+                     /codon_start=1
+                     /product="hypothetical test protein"
+                     /translation="MRYFYNRIIFMKSINENQFSSMYYYNIKLIQIFRMMFILNFFNEE
+                     YKNIYSKNFIQYSQNKSFFSFSLIFYQLRLSSRMLYIESMMLNRNLLYIILFIYNSMLI
+                     YERISIKIIKMINLLEQYSINLYYLSILIMRNSMLSNLEEKQFENYYIQKRLKRRSLQE
+                     SIYYIYLYINMMSYLKIMEISYLQMNRYEIFYRINYS"
+     misc_feature    724..843
+                     /label="downstream filler"
+                     /note="synthetic"
+ORIGIN
+        1 gctcccatac gcacaaagcc actcccccca ggtccaattc cctacccctg ccatgcctac
+       61 ccacaaccat accccaaaac acaaccctaa aacctttcgg tccgaacccc acgactagcg
+      121 atgagatatt tttataatag aattatattt atgaaatcaa ttaacgaaaa ccaattttca
+      181 tcaatgtatt attataacat taaattaata caaatattta gaatgatgtt tattttaaat
+      241 ttttttaatg aagaatataa aaatatatat tcaaaaaact ttattcaata ttcacaaaac
+      301 aaatcatttt tttcattttc attaattttt tatcaattaa gattatcatc aagaatgtta
+      361 tatattgaat caatgatgtt aaatagaaat ttattatata taattttatt tatttacaat
+      421 tcaatgttaa tatacgaaag aatttcaatt aaaataataa aaatgataaa cttattagaa
+      481 caatattcaa taaatttata ctacttatca attttaatta tgagaaattc aatgttatca
+      541 aatttagaag aaaaacaatt tgaaaattac tacattcaaa aaagattaaa aagaagatca
+      601 ttacaagaat caatatatta catttactta tatataaata tgatgtcata cttaaaaatt
+      661 atggaaatat catatttaca aatgaacaga tatgaaatat tttatagaat aaattattca
+      721 taactcacaa acaaccgcca ggcaccatta cgaaagaaac cccgtaccag caaaattcca
+      781 accaacaagc caacaaagtt ccacagaaaa aacaacacca ccctcctcca acaaagaaat
+      841 gca
+//

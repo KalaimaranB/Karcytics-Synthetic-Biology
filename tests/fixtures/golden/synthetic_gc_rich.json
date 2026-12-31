@@ -1,0 +1,148 @@
+{
+  "amplicon": {
+    "amplicon_count": 1,
+    "lengths": [
+      587
+    ]
+  },
+  "construct": {
+    "feature_count": 3,
+    "gc_percent": 75.91933570581257,
+    "is_circular": false,
+    "length": 843
+  },
+  "digest": {
+    "cut": true,
+    "enzymes": [
+      "BamHI",
+      "EcoRI",
+      "HindIII",
+      "NdeI",
+      "PstI",
+      "SalI",
+      "XbaI",
+      "XhoI"
+    ],
+    "fragment_lengths": [
+      1,
+      253,
+      351,
+      238
+    ],
+    "sites": [
+      {
+        "enzyme": "SalI",
+        "site_start": 0,
+        "top_cut": 1
+      },
+      {
+        "enzyme": "PstI",
+        "site_start": 249,
+        "top_cut": 254
+      },
+      {
+        "enzyme": "PstI",
+        "site_start": 600,
+        "top_cut": 605
+      }
+    ]
+  },
+  "features": [
+    {
+      "end": 120,
+      "length": 120,
+      "name": "upstream filler",
+      "segments": [
+        [
+          0,
+          120
+        ]
+      ],
+      "start": 0,
+      "strand": 1,
+      "type": "misc_feature",
+      "wraps_origin": false
+    },
+    {
+      "end": 723,
+      "length": 603,
+      "name": "synthetic ORF",
+      "segments": [
+        [
+          120,
+          723
+        ]
+      ],
+      "start": 120,
+      "strand": 1,
+      "type": "cds",
+      "wraps_origin": false
+    },
+    {
+      "end": 843,
+      "length": 120,
+      "name": "downstream filler",
+      "segments": [
+        [
+          723,
+          843
+        ]
+      ],
+      "start": 723,
+      "strand": 1,
+      "type": "misc_feature",
+      "wraps_origin": false
+    }
+  ],
+  "gel": {
+    "bands": [
+      {
+        "at_edge": false,
+        "out_of_range": false,
+        "relative_mobility": 0.7273464417670881,
+        "size_bp": 351
+      },
+      {
+        "at_edge": false,
+        "out_of_range": false,
+        "relative_mobility": 0.798439739412091,
+        "size_bp": 253
+      },
+      {
+        "at_edge": false,
+        "out_of_range": false,
+        "relative_mobility": 0.8117115214717441,
+        "size_bp": 238
+      },
+      {
+        "at_edge": false,
+        "out_of_range": true,
+        "relative_mobility": 1.0,
+        "size_bp": 1
+      }
+    ]
+  },
+  "name": "synthetic_gc_rich",
+  "primers": {
+    "candidate_count": 20,
+    "outcome_relaxed": null,
+    "outcome_status": "no_solution",
+    "target_bp": 603,
+    "target_end": 723,
+    "target_start": 120,
+    "top": {
+      "forward": "CTGCGCGCCGCCGGCCGG",
+      "forward_annealing_length": 18,
+      "forward_gc": 94.4,
+      "forward_tm": 80.45,
+      "product_bp": 587,
+      "reverse": "GCGCCAGCTCCACCAGCC",
+      "reverse_annealing_length": 18,
+      "reverse_gc": 77.8,
+      "reverse_tm": 71.64,
+      "score": 0.5714,
+      "verdict": "fail"
+    }
+  },
+  "provenance": "Synthetic. 843 bp at about 76% GC, built for this corpus so that the primer designer meets a composition it cannot satisfy at the default 40-60% GC window."
+}
