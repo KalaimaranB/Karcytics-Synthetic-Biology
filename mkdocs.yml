@@ -54,3 +54,4 @@ markdown_extensions:
 
 nav:
   - "Welcome": index.md
+  - "Validation": validation.md

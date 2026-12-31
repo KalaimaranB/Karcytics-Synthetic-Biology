@@ -10,7 +10,7 @@
     "hashes": {
         ".ci_keys/runner_delegation.json": "37bbec306d060d2c3c2034764718adfddc9d36195dd694a44d38fdec470ac445",
         "catalogue.json": "654b0702cbe3b4c9b6bf7b8e8c06354c7057f46851b9d7e676a65fa88858f4e6",
-        "mkdocs.yml": "77588a2bceebf7d0f6dd71ecf92dcc1215d0f99b2006bd96852218bd073d6eae",
+        "mkdocs.yml": "7d8b208abe1901d72d41f9f34f0eb8f1d70cf5ecb62783c44608eb4bf0391af2",
         "scripts/check_commit_msg.py": "c9a81d8e4c67fed88bc0dda286051a490e42a2d590c1dea191cac567bce65021",
         "scripts/packaging_smoke.py": "4183919f151985b28c12955b6175ef225d05a28412008cbc1921c6b994f7c39d",
         "scripts/run_demo_showcase.py": "e0cc3524af5a8a8880f742d6daee50ac7d859aaa4ab058abd81cfa9a80596ef0",
