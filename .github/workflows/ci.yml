@@ -147,3 +147,58 @@ jobs:
           QT_QPA_PLATFORM: offscreen
           MPLCONFIGDIR: ${{ runner.temp }}/mplconfig
         shell: bash
+
+  # The module ships as a zip of the checkout, which the host unpacks and
+  # builds a venv for from requirements.txt. This builds that archive the way
+  # release.yml does (git ls-files minus EXCLUDE_PATTERNS), installs it into a
+  # fresh venv outside the checkout, and runs a GenBank-to-primer-pair design
+  # through the unpacked copy. See scripts/packaging_smoke.py.
+  package:
+    name: Packaging smoke (${{ matrix.os }})
+    needs: lint-and-audit
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      # Same reasoning as the test job: Defender scans every .pyd/.dll the
+      # fresh venv installs and imports. runner.temp is where the archive is
+      # unpacked and the venv is built.
+      - name: Exclude workspace from Windows Defender
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          Add-MpPreference -ExclusionPath "${{ github.workspace }}"
+          Add-MpPreference -ExclusionPath "${{ runner.temp }}"
+
+      # Importing the plugin imports PySide6.QtWidgets, which needs these
+      # shared libraries on Linux (the same set release.yml installs).
+      - name: Install Qt system libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libxkbcommon-x11-0 libxcb-cursor0
+
+      - name: Checkout Karcytics-SDK
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: KalaimaranB/Karcytics-SDK
+          path: Karcytics-SDK
+          persist-credentials: false
+
+      - name: Build, install and run the release archive
+        run: python scripts/packaging_smoke.py --sdk Karcytics-SDK
+        env:
+          TMPDIR: ${{ runner.temp }}
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+        shell: bash
