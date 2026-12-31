@@ -47,6 +47,16 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+# The module ships as a release zip, but a wheel built from this project must
+# still carry the files the code reads at runtime: the catalogue the
+# repository loads as the shipped layer, the two icons, the Cello UCF and
+# repressilator parameters that analysis/api reads relative to __file__, and
+# the part images. Without this they are silently absent from the wheel.
+[tool.setuptools.package-data]
+"karcytics_plugins.synthetic_biology" = ["catalogue.json", "icon.png", "icon-light.png"]
+"karcytics_plugins.synthetic_biology.analysis.api" = ["*.json"]
+"karcytics_plugins.synthetic_biology.analysis.catalogue" = ["images/*.jpeg"]
+
 [project.entry-points."karcytics.plugins"]
 synthetic_biology = "karcytics_plugins.synthetic_biology:initialize"
 
