@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-`synthetic-biology-module` — a Karcytics plugin for designing, validating, and simulating biological logic gates and synthetic genetic circuits. Unlike the other plugin repos in this ecosystem, it runs **in-process** (`process_model = "in_process"` in `pyproject.toml`'s `[tool.karcytics.plugin]`) rather than isolated — it still only depends on `karcytics_sdk` (sibling `Karcytics-SDK` repo, editable local path via `[tool.uv.sources]`) and should not import `karcytics.*` from the Hub even though it happens to share a process with it. Entry point: `karcytics_plugins.synthetic_biology:initialize`. It also exposes an isolated-process UI daemon entry (`ui_daemon.py`) even though the default process model is in-process.
+`synthetic-biology-module` — a Karcytics plugin for designing, validating, and simulating biological logic gates and synthetic genetic circuits. It runs **isolated** (`process_model = "isolated"` in `pyproject.toml`'s `[tool.karcytics.plugin]`): its UI lives in its own process, entered through `ui_daemon.py`, and talks to the Hub over msgpack on stdout — which is why `ruff.toml` bans `print` outside `ui/`, `ui_daemon.py` and the tests. It depends only on `karcytics_sdk` (sibling `Karcytics-SDK` repo, editable local path via `[tool.uv.sources]`) and must not import `karcytics.*` from the Hub. Entry point: `karcytics_plugins.synthetic_biology:initialize`.
 
 > The README's clone URL and CI badge still say `BioPro-SyntheticBiology` — a naming holdover from before the project's rename to Karcytics; the actual directory/remote is `Karcytics-SyntheticBiology`.
 
